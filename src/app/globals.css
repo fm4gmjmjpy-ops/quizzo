@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@import "@fontsource-variable/unbounded";
+@import "@fontsource-variable/outfit";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-display: "Unbounded Variable", "Outfit Variable", system-ui, sans-serif;
+  --font-sans: "Outfit Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-ink: #090b24;
+  --color-ink-2: #0f1233;
+  --color-plum: #21134d;
+  --color-plum-2: #2c1a66;
+  --color-volt: #7847ff;
+  --color-volt-soft: #a98bff;
+  --color-cyan: #20dbff;
+  --color-pink: #ff4081;
+  --color-gold: #ffd344;
+  --color-good: #2ee59d;
+  --color-bad: #ff4d5e;
+  --color-silver: #c9d3e6;
+  --color-bronze: #e09a5f;
+
+  /* host-thema (wisselt tussen donker/licht) */
+  --color-bg: var(--t-bg);
+  --color-panel: var(--t-panel);
+  --color-panel-2: var(--t-panel-2);
+  --color-line: var(--t-line);
+  --color-fg: var(--t-fg);
+  --color-muted: var(--t-muted);
+  --color-accent: var(--t-accent);
+
+  --animate-float: float 14s ease-in-out infinite;
+  --animate-spin-slow: spin 18s linear infinite;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+}
+
+:root,
+[data-theme="dark"] {
+  --t-bg: #090b24;
+  --t-panel: #121539;
+  --t-panel-2: #1a1d4a;
+  --t-line: rgb(255 255 255 / 0.09);
+  --t-fg: #f4f2ff;
+  --t-muted: #9a9cc8;
+  --t-accent: #a98bff;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --t-bg: #f3f1fb;
+  --t-panel: #ffffff;
+  --t-panel-2: #ece8fa;
+  --t-line: rgb(33 19 77 / 0.12);
+  --t-fg: #17123a;
+  --t-muted: #625b8a;
+  --t-accent: #5a2ee6;
+  color-scheme: light;
+}
+
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(4%, -6%, 0) scale(1.08); }
+  66% { transform: translate3d(-5%, 4%, 0) scale(0.95); }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes beam {
+  0%, 100% { transform: rotate(var(--r0)) ; opacity: .35; }
+  50% { transform: rotate(var(--r1)); opacity: .6; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+.font-display { font-feature-settings: "ss01"; letter-spacing: -0.02em; }
+.tabular { font-variant-numeric: tabular-nums; }
+.text-balance { text-wrap: balance; }
+.text-pretty { text-wrap: pretty; }
+
+/* focus zichtbaar voor toetsenbordgebruikers */
+:focus-visible { outline: 3px solid var(--color-cyan); outline-offset: 2px; border-radius: 10px; }
+
+/* goud-tekst voor podium */
+.gold-text {
+  background: linear-gradient(100deg, #fff4c2 0%, #ffd344 35%, #ffb300 60%, #fff0a8 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+/* scrollbar */
+* { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent; }
+[data-theme="light"] * { scrollbar-color: rgb(33 19 77 / .25) transparent; }
+
+/* het podium en de presentatie gebruiken viewport-gebaseerde typografie */
+.stage { font-size: clamp(12px, 1.05vw, 64px); }
+@media (max-aspect-ratio: 4/3) { .stage { font-size: clamp(12px, 1.6vw, 64px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+
+input[type="number"]::-webkit-inner-spin-button { opacity: .4; }

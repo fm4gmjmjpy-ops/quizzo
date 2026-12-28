@@ -1,0 +1,413 @@
+import type { QuizOption, QuestionType, QuizSettings } from "./quiz";
+
+export const PHASES = [
+  "LOBBY",
+  "QUIZ_INTRO",
+  "TEAMS_PARADE",
+  "ROUND_INTRO",
+  "QUESTION_PREVIEW",
+  "COUNTDOWN",
+  "QUESTION_ACTIVE",
+  "QUESTION_PAUSED",
+  "QUESTION_CLOSED",
+  "REVIEW",
+  "ANSWER_REVEAL",
+  "ANSWER_DISTRIBUTION",
+  "ROUND_END",
+  "LEADERBOARD",
+  "BREAK",
+  "WHEEL",
+  "FINAL_INTRO",
+  "FINAL_PODIUM",
+  "FINISHED",
+  "WRAPPED",
+] as const;
+export type Phase = (typeof PHASES)[number];
+
+export const PHASE_LABELS: Record<Phase, string> = {
+  LOBBY: "Wachtkamer",
+  QUIZ_INTRO: "Introductie",
+  TEAMS_PARADE: "Teampresentatie",
+  ROUND_INTRO: "Ronde-introductie",
+  QUESTION_PREVIEW: "Vraag getoond (timer staat stil)",
+  COUNTDOWN: "Aftellen",
+  QUESTION_ACTIVE: "Vraag actief",
+  QUESTION_PAUSED: "Timer gepauzeerd",
+  QUESTION_CLOSED: "Antwoorden gesloten",
+  REVIEW: "Nakijken",
+  ANSWER_REVEAL: "Antwoord onthuld",
+  ANSWER_DISTRIBUTION: "Antwoordverdeling",
+  ROUND_END: "Einde ronde",
+  LEADERBOARD: "Tussenstand",
+  BREAK: "Pauze",
+  WHEEL: "Rad van fortuin",
+  FINAL_INTRO: "Finale",
+  FINAL_PODIUM: "Winnaarspodium",
+  FINISHED: "Afgelopen",
+  WRAPPED: "Terugblik",
+};
+
+const ANY_CALM: Phase[] = ["LEADERBOARD", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "ROUND_INTRO", "QUESTION_PREVIEW", "ROUND_END", "ANSWER_REVEAL"];
+
+/** Toegestane overgangen tussen spelstatussen */
+export const TRANSITIONS: Record<Phase, Phase[]> = {
+  LOBBY: ["QUIZ_INTRO", "TEAMS_PARADE", "ROUND_INTRO", "BREAK", "FINISHED"],
+  QUIZ_INTRO: ["TEAMS_PARADE", "ROUND_INTRO", "LOBBY", "BREAK", "FINISHED"],
+  TEAMS_PARADE: ["ROUND_INTRO", "QUIZ_INTRO", "LOBBY", "BREAK", "FINISHED"],
+  ROUND_INTRO: ["QUESTION_PREVIEW", "COUNTDOWN", "LEADERBOARD", "BREAK", "WHEEL", "ROUND_END", "FINAL_INTRO", "FINISHED", "ROUND_INTRO"],
+  QUESTION_PREVIEW: ["COUNTDOWN", "QUESTION_ACTIVE", "QUESTION_PREVIEW", "ROUND_INTRO", "ROUND_END", "LEADERBOARD", "BREAK", "FINISHED", "QUESTION_CLOSED", "ANSWER_REVEAL"],
+  COUNTDOWN: ["QUESTION_ACTIVE", "QUESTION_PREVIEW", "FINISHED"],
+  QUESTION_ACTIVE: ["QUESTION_PAUSED", "QUESTION_CLOSED", "QUESTION_PREVIEW", "FINISHED"],
+  QUESTION_PAUSED: ["QUESTION_ACTIVE", "QUESTION_CLOSED", "QUESTION_PREVIEW", "FINISHED"],
+  QUESTION_CLOSED: ["REVIEW", "ANSWER_REVEAL", "QUESTION_PREVIEW", "QUESTION_ACTIVE", "ROUND_END", "LEADERBOARD", "BREAK", "COUNTDOWN", "FINAL_INTRO", "FINISHED", "ROUND_INTRO"],
+  REVIEW: ["ANSWER_REVEAL", "QUESTION_CLOSED", "QUESTION_PREVIEW", "QUESTION_ACTIVE", "ROUND_END", "LEADERBOARD", "FINISHED", "COUNTDOWN", "ROUND_INTRO", "FINAL_INTRO"],
+  ANSWER_REVEAL: ["ANSWER_DISTRIBUTION", "ANSWER_REVEAL", "QUESTION_PREVIEW", "ROUND_END", "LEADERBOARD", "BREAK", "ROUND_INTRO", "FINAL_INTRO", "FINISHED", "QUESTION_ACTIVE", "COUNTDOWN", "WHEEL"],
+  ANSWER_DISTRIBUTION: ["ANSWER_REVEAL", "QUESTION_PREVIEW", "ROUND_END", "LEADERBOARD", "BREAK", "ROUND_INTRO", "FINAL_INTRO", "FINISHED", "WHEEL"],
+  ROUND_END: ["ANSWER_REVEAL", "LEADERBOARD", "ROUND_INTRO", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "QUESTION_PREVIEW"],
+  LEADERBOARD: ["ROUND_INTRO", "QUESTION_PREVIEW", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "ROUND_END", "ANSWER_REVEAL", "LEADERBOARD"],
+  BREAK: [...ANY_CALM, "QUIZ_INTRO", "LOBBY", "TEAMS_PARADE", "QUESTION_CLOSED", "ANSWER_DISTRIBUTION", "REVIEW"],
+  WHEEL: [...ANY_CALM, "QUESTION_CLOSED"],
+  FINAL_INTRO: ["FINAL_PODIUM", "LEADERBOARD", "ROUND_INTRO", "QUESTION_PREVIEW", "FINISHED"],
+  FINAL_PODIUM: ["FINISHED", "FINAL_INTRO", "QUESTION_PREVIEW"],
+  FINISHED: ["WRAPPED", "FINAL_PODIUM", "QUESTION_PREVIEW", "LEADERBOARD"],
+  WRAPPED: ["FINISHED"],
+};
+
+export function canTransition(from: Phase, to: Phase) {
+  return TRANSITIONS[from]?.includes(to) ?? false;
+}
+
+export type QuestionPhase = "QUESTION_PREVIEW" | "COUNTDOWN" | "QUESTION_ACTIVE" | "QUESTION_PAUSED" | "QUESTION_CLOSED" | "REVIEW" | "ANSWER_REVEAL" | "ANSWER_DISTRIBUTION";
+export const QUESTION_PHASES: Phase[] = ["QUESTION_PREVIEW", "COUNTDOWN", "QUESTION_ACTIVE", "QUESTION_PAUSED", "QUESTION_CLOSED", "REVIEW", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION"];
+
+/* ------------------------------------------------------------------ */
+/* Centrale spelstatus (opgeslagen in sessions.state)                   */
+/* ------------------------------------------------------------------ */
+
+export interface Cursor {
+  r: number;
+  q: number;
+}
+
+export interface TimerState {
+  /** totale duur in ms (null = geen limiet) */
+  durationMs: number | null;
+  /** servertijd waarop de vraag sluit (alleen als hij loopt) */
+  endsAt: number | null;
+  /** resterende ms tijdens pauze */
+  remainingMs: number | null;
+  startedAt: number | null;
+  running: boolean;
+}
+
+export interface BuzzEntry {
+  teamId: string;
+  at: number;
+  /** server-ontvangsttijd minus geschatte enkele reistijd */
+  adjustedAt: number;
+  result?: "correct" | "incorrect";
+}
+
+export interface GameState {
+  phase: Phase;
+  cursor: Cursor;
+  /** poging per vraag-id (opnieuw spelen verhoogt dit) */
+  attempts: Record<string, number>;
+  timer: TimerState;
+  countdownEndsAt: number | null;
+  /** vragen waarvan de uitslag publiek is (telt mee in publieke tussenstand) */
+  revealed: string[];
+  /** vragen die gesloten zijn (geen antwoorden meer) */
+  closed: string[];
+  invalidated: string[];
+  skipped: string[];
+  /** rondes die gesloten zijn voor wijzigingen (ronde/eind-modus) */
+  closedRounds: string[];
+  locked: boolean;
+  /** onthul-opties */
+  showOpenAnswers: boolean;
+  showDistribution: boolean;
+  revealStep: number;
+  highlightAnswerId: string | null;
+  hintsShown: number;
+  hintTimerStart: number | null;
+  /** ronde/eind-modus: we lopen de vragen opnieuw door voor de onthulling */
+  reviewing: { scope: "round" | "end"; roundIndex: number } | null;
+  leaderboard: { mode: "top5" | "top10" | "all"; page: number; scope: "public" | "final"; prevRanks: Record<string, number> };
+  podiumStep: number;
+  breakInfo: { message: string; endsAt: number | null; showQr: boolean; returnTo: Phase } | null;
+  media: { action: "idle" | "play" | "pause"; seq: number; at: number; target: "audio" | "video" };
+  buzzer: { open: boolean; order: BuzzEntry[] };
+  /** alleen deze teams mogen antwoorden (head-to-head / beslissingsvraag) */
+  eligibleTeams: string[] | null;
+  wheel: { spinning: boolean; resultIndex: number | null; seq: number; items: string[] } | null;
+  wrappedSlide: number;
+  wrappedConfig: string[] | null;
+  reactionsEnabled: boolean;
+  /** leaderboard-snapshots voor de lijngrafiek: na iedere onthulde vraag */
+  rankHistory: { label: string; ranks: Record<string, number>; scores: Record<string, number> }[];
+  /** extra rondes die live zijn toegevoegd (beslissingsvragen) staan in snapshot */
+  startedAt: number | null;
+  finishedAt: number | null;
+  /** volgnummer van iedere statuswijziging */
+  version: number;
+  presentationNotice: string | null;
+  endedRounds: string[];
+  reviewedRounds: string[];
+  /** fase waarnaar teruggekeerd wordt na een tussenstand/pauze/rad */
+  returnTo: Phase | null;
+  /** ronde/eind-modus: algemene inlevertijd van de ronde */
+  roundCloseAt: number | null;
+  /** 50/50: per team per vraag de verborgen opties */
+  fifty: Record<string, Record<string, string[]>>;
+  /** alles-of-niets inzet per team per vraag */
+  wagers: Record<string, Record<string, number>>;
+}
+
+export function initialState(): GameState {
+  return {
+    phase: "LOBBY",
+    cursor: { r: 0, q: -1 },
+    attempts: {},
+    timer: { durationMs: null, endsAt: null, remainingMs: null, startedAt: null, running: false },
+    countdownEndsAt: null,
+    revealed: [],
+    closed: [],
+    invalidated: [],
+    skipped: [],
+    closedRounds: [],
+    locked: false,
+    showOpenAnswers: false,
+    showDistribution: false,
+    revealStep: 0,
+    highlightAnswerId: null,
+    hintsShown: 0,
+    hintTimerStart: null,
+    reviewing: null,
+    leaderboard: { mode: "top10", page: 0, scope: "public", prevRanks: {} },
+    podiumStep: 0,
+    breakInfo: null,
+    media: { action: "idle", seq: 0, at: 0, target: "audio" },
+    buzzer: { open: false, order: [] },
+    eligibleTeams: null,
+    wheel: null,
+    wrappedSlide: 0,
+    wrappedConfig: null,
+    reactionsEnabled: true,
+    rankHistory: [],
+    startedAt: null,
+    finishedAt: null,
+    version: 0,
+    presentationNotice: null,
+    endedRounds: [],
+    reviewedRounds: [],
+    returnTo: null,
+    roundCloseAt: null,
+    fifty: {},
+    wagers: {},
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Projecties (wat ieder scherm te zien krijgt)                         */
+/* ------------------------------------------------------------------ */
+
+export interface PublicTeam {
+  id: string;
+  name: string;
+  avatar: string;
+  photo: string | null;
+  online: boolean;
+  joinedAt: number;
+}
+
+export interface PublicQuestion {
+  id: string;
+  type: QuestionType;
+  text: string;
+  image: string | null;
+  audio: string | null;
+  video: string | null;
+  gallery: string[];
+  imageEffect: "none" | "zoom" | "blur" | "tiles";
+  imageEffectSeconds: number;
+  options: QuizOption[];
+  /** gehusselde items (order/match-links) */
+  items: { id: string; text: string }[];
+  rightItems: { id: string; text: string }[];
+  listCount: number;
+  unit: string;
+  reference: string;
+  /** reeds zichtbare hints */
+  hints: string[];
+  hintCount: number;
+  hintIntervalSeconds: number;
+  mapImage: string | null;
+  points: number;
+  special: "none" | "bonus" | "bomb" | "wager";
+  partial: boolean;
+  /** meerdere opties kiesbaar (meerkeuze met meerdere correcte antwoorden) */
+  multi: boolean;
+  startTimerAfterMedia: boolean;
+  number: number; // 1-based binnen ronde
+  total: number; // aantal vragen in ronde
+  attempt: number;
+}
+
+export interface RevealInfo {
+  questionId: string;
+  correctOptionIds: string[];
+  answerText: string;
+  explanation: string;
+  answerImage: string | null;
+  correctOrder: { id: string; text: string; detail: string }[];
+  pairs: Record<string, string>;
+  point: { x: number; y: number; radius: number } | null;
+  value: number | null;
+  totalAnswers: number;
+  correctCount: number;
+  eligibleCount: number;
+  distribution: { key: string; label: string; count: number; correct: boolean }[];
+  openAnswers: { text: string; count: number; correct: boolean }[] | null;
+  invalidated: boolean;
+  /** schatting: winnende teams */
+  closestTeams: string[];
+  mapPins: { x: number; y: number; correct: boolean }[];
+}
+
+export interface PublicRound {
+  id: string;
+  title: string;
+  description: string;
+  image: string | null;
+  color: string;
+  number: number;
+  questionCount: number;
+  mystery: boolean;
+  tiebreak: boolean;
+}
+
+export interface LeaderRow {
+  teamId: string;
+  name: string;
+  avatar: string;
+  photo: string | null;
+  rank: number;
+  total: number;
+  roundPoints: number;
+  prevRank: number | null;
+  /** bij beslissingsvraag */
+  tiebreakDistance: number | null;
+}
+
+export interface PublicView {
+  sessionId: string;
+  code: string;
+  title: string;
+  description: string;
+  logo: string | null;
+  background: string | null;
+  phase: Phase;
+  version: number;
+  serverNow: number;
+  settings: Pick<QuizSettings, "playMode" | "revealMode" | "showLeaderboards" | "allowChange" | "sound" | "sounds" | "breakMessage"> & {
+    mechanics: QuizSettings["mechanics"];
+  };
+  rounds: PublicRound[];
+  round: PublicRound | null;
+  question: PublicQuestion | null;
+  timer: TimerState;
+  countdownEndsAt: number | null;
+  answeredCount: number;
+  eligibleCount: number;
+  teams: PublicTeam[];
+  reveal: RevealInfo | null;
+  leaderboard: LeaderRow[] | null;
+  leaderboardMode: GameState["leaderboard"];
+  leaderboardHidden: boolean;
+  podiumStep: number;
+  breakInfo: GameState["breakInfo"];
+  media: GameState["media"];
+  buzzer: { open: boolean; order: { teamId: string; name: string; result?: string }[] };
+  eligibleTeams: string[] | null;
+  wheel: GameState["wheel"];
+  reviewing: GameState["reviewing"];
+  revealStep: number;
+  eliminated: string[];
+  roundCloseAt: number | null;
+  highlight: { teamName: string; text: string } | null;
+  joinUrl: string;
+  wrapped: WrappedData | null;
+  wrappedSlide: number;
+  reactionsEnabled: boolean;
+  locked: boolean;
+  streaks: { teamId: string; name: string; streak: number }[];
+  roundWinners: { teamId: string; name: string; points: number }[] | null;
+}
+
+export interface PlayerAnswerInfo {
+  questionId: string;
+  payload: unknown;
+  display: string;
+  submittedAt: number;
+}
+
+export interface PlayerResult {
+  questionId: string;
+  status: "correct" | "incorrect" | "partial" | "review" | "none";
+  points: number;
+  correctText: string;
+  ownText: string;
+}
+
+export interface PlayerView extends PublicView {
+  me: {
+    teamId: string;
+    name: string;
+    avatar: string;
+    photo: string | null;
+    recoveryCode: string;
+    total: number | null;
+    rank: number | null;
+    jokerRoundId: string | null;
+    fiftyLeft: number;
+    fiftyHidden: string[];
+    wager: number | null;
+    canAnswer: boolean;
+    eligible: boolean;
+    reason: string | null;
+    winner: boolean;
+    streak: number;
+  };
+  myAnswer: PlayerAnswerInfo | null;
+  myResult: PlayerResult | null;
+  answerCard: { roundTitle: string; items: { number: number; questionId: string; text: string; answer: string; result: PlayerResult | null; canEdit: boolean }[] }[];
+}
+
+export interface WrappedData {
+  stats: { key: string; title: string; value: string; detail: string; teamId?: string }[];
+  chart: { labels: string[]; series: { teamId: string; name: string; color: string; ranks: number[]; scores: number[] }[] };
+  summary: { title: string; date: string; teams: number; questions: number; answers: number; pctCorrect: number; podium: { name: string; total: number; rank: number; avatar: string }[] };
+}
+
+/** Statistieken voor Quiz Wrapped (de quizmaster kiest welke getoond worden) */
+export const WRAPPED_KEYS: { key: string; title: string }[] = [
+  { key: "highest", title: "Hoogste score" },
+  { key: "lowest", title: "Laagste score" },
+  { key: "roundBest", title: "Beste team per ronde" },
+  { key: "fastest", title: "Snelste gemiddelde goede antwoord" },
+  { key: "slowest", title: "Langzaamste gemiddelde antwoord" },
+  { key: "comeback", title: "Grootste comeback" },
+  { key: "drop", title: "Grootste daling" },
+  { key: "streak", title: "Langste reeks goede antwoorden" },
+  { key: "estimator", title: "Beste schatter" },
+  { key: "unique", title: "Meeste unieke goede antwoorden" },
+  { key: "herd", title: "Meest met de massa mee" },
+  { key: "hardest", title: "Moeilijkste vraag" },
+  { key: "easiest", title: "Makkelijkste vraag" },
+  { key: "divided", title: "Meest verdeelde vraag" },
+  { key: "nobody", title: "Niemand had het goed" },
+  { key: "total", title: "Totaal ingestuurde antwoorden" },
+  { key: "pct", title: "Percentage goede antwoorden" },
+  { key: "funny", title: "Grappigste antwoord" },
+];

@@ -1,0 +1,216 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Copy, ExternalLink, MonitorPlay, MonitorX, QrCode as QrIcon, Undo2, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { Logo, QrCode, CodeDisplay } from "@/components/stage";
+import { Badge, Button, Modal, Spinner, cn, useToast } from "@/components/ui";
+import { emitAck, useRealtime, useServerTime } from "@/lib/realtime";
+import { LiveCtx, useSender, type HV } from "@/components/host/live/ctx";
+import { StagePanel } from "@/components/host/live/StagePanel";
+import { PhaseControls } from "@/components/host/live/PhaseControls";
+import { AnswersPanel } from "@/components/host/live/AnswersPanel";
+import { SidePanel } from "@/components/host/live/SidePanel";
+import { useTheme } from "@/components/host/HostShell";
+import { PHASE_LABELS } from "@/shared/game";
+
+export default function LiveApp({ sessionId }: { sessionId: string }) {
+  const send = useSender();
+  const toast = useToast();
+  const { state: v, status, error } = useRealtime<HV>(() => emitAck("host:hello", { sessionId }), [sessionId]);
+  const [linksOpen, setLinksOpen] = useState(false);
+  useTheme();
+
+  /* ---------------- sneltoetsen ---------------- */
+  const onKey = useCallback(
+    (e: KeyboardEvent) => {
+      if (!v) return;
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("[role=dialog]")) return; // modals vangen zelf Esc
+      const k = e.key;
+      if (k === " ") {
+        e.preventDefault();
+        if (v.phase === "QUESTION_PREVIEW") void send({ type: "startTimer" });
+        else if (["QUESTION_ACTIVE", "QUESTION_PAUSED"].includes(v.phase)) void send({ type: "toggleTimer" });
+      } else if (k === "ArrowRight") {
+        e.preventDefault();
+        void send({ type: "next" });
+      } else if (k === "r" || k === "R") {
+        if (v.host.question && ["QUESTION_CLOSED", "REVIEW"].includes(v.phase)) void send({ type: "reveal" });
+      } else if (k === "s" || k === "S") {
+        void send({ type: "leaderboard" });
+      } else if (k === "f" || k === "F") {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void document.documentElement.requestFullscreen?.().catch(() => {});
+      } else if (k === "Escape") {
+        if (["LEADERBOARD", "BREAK", "WHEEL"].includes(v.phase)) void send({ type: "back" });
+      }
+    },
+    [v, send],
+  );
+  useEffect(() => {
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onKey]);
+
+  // waarschuw bij sluiten tijdens een vraag
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (v && ["QUESTION_ACTIVE", "COUNTDOWN"].includes(v.phase)) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [v]);
+
+  if (!v) {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center bg-bg p-6 text-center text-fg">
+        {error ? (
+          <div className="max-w-sm">
+            <p className="font-semibold">{error}</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <Link href="/host" className="inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold ring-1 ring-line">
+                Naar het overzicht
+              </Link>
+              {error.includes("Log") && (
+                <Link href={`/host/login?next=/host/live/${sessionId}`} className="inline-flex h-10 items-center rounded-xl bg-volt px-4 text-sm font-semibold text-white">
+                  Inloggen
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 text-muted">
+            <Spinner /> Verbinden met de quiz…
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const h = v.host;
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const displayUrl = `${origin}/display/${v.code}?k=${h.displayKey}`;
+  const joinUrl = v.joinUrl || `${origin}/join/${v.code}`;
+  const displayLost = h.displays.count === 0 && h.displays.everConnected;
+  const online = v.teams.filter((t) => t.online).length;
+
+  const copy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(`${label} gekopieerd.`, "good");
+    } catch {
+      toast("Kopiëren lukte niet. Selecteer de link handmatig.", "bad");
+    }
+  };
+
+  return (
+    <LiveCtx.Provider value={{ v, send }}>
+      <div className="min-h-[100dvh] bg-bg pb-28 text-fg lg:pb-8">
+        {/* ---------- bovenbalk ---------- */}
+        <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-3 sm:px-5">
+            <Link href="/host" className="shrink-0" aria-label="Naar het overzicht">
+              <Logo size="sm" />
+            </Link>
+            <div className="hidden min-w-0 flex-1 items-center gap-2 md:flex">
+              <span className="truncate text-sm font-semibold">{v.title}</span>
+              {h.isTest && <Badge tone="warn">Testsessie</Badge>}
+              <Badge tone="volt">{PHASE_LABELS[v.phase]}</Badge>
+            </div>
+            <div className="flex-1 md:hidden" />
+            <button onClick={() => setLinksOpen(true)} className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 ring-1 ring-line hover:bg-panel" title="Spelcode, QR en links">
+              <QrIcon className="size-4 text-muted" />
+              <CodeDisplay code={v.code} className="text-[15px] text-fg" />
+            </button>
+            <span className={cn("hidden items-center gap-1.5 text-xs font-medium sm:flex", status === "online" ? "text-good" : "text-bad")} title={status === "online" ? "Verbonden met de server" : "Geen verbinding"}>
+              {status === "online" ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}
+              <span className="hidden lg:inline">{online}/{v.teams.length} online</span>
+            </span>
+            <a
+              href={displayUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={cn("flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold ring-1", h.displays.count ? "text-good ring-good/30" : "text-gold ring-gold/40")}
+              title={h.displays.count ? `Presentatiescherm verbonden (${h.displays.sizes.join(", ")})` : "Presentatiescherm openen"}
+            >
+              {h.displays.count ? <MonitorPlay className="size-4" /> : <MonitorX className="size-4" />}
+              <span className="hidden sm:inline">{h.displays.count ? "Scherm" : "Scherm openen"}</span>
+              {h.displays.count > 0 && (h.displays.audio ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5 text-gold" />)}
+            </a>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!h.undoLabel}
+              title={h.undoLabel ? `Ongedaan maken: ${h.undoLabel}` : "Niets om ongedaan te maken"}
+              aria-label="Laatste actie ongedaan maken"
+              onClick={() => send({ type: "undo" }, { confirm: { title: "Laatste actie ongedaan maken?", message: `“${h.undoLabel}” wordt teruggedraaid. Een lopende timer wordt gepauzeerd.`, confirmLabel: "Ongedaan maken" } })}
+            >
+              <Undo2 className="size-4" />
+            </Button>
+          </div>
+          {status !== "online" && (
+            <div className="bg-bad/90 px-4 py-1.5 text-center text-sm font-semibold text-white" role="alert">
+              Geen verbinding met de server. We verbinden automatisch opnieuw; de quiz loopt door.
+            </div>
+          )}
+          {displayLost && (
+            <div className="flex items-center justify-center gap-2 bg-gold px-4 py-1.5 text-center text-sm font-semibold text-ink" role="alert">
+              <AlertTriangle className="size-4" /> Het presentatiescherm is niet meer verbonden.
+              <a href={displayUrl} target="_blank" rel="noreferrer" className="underline">
+                Opnieuw openen
+              </a>
+            </div>
+          )}
+        </header>
+
+        <div className="mx-auto grid max-w-[1600px] gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <main className="min-w-0 space-y-4">
+            <StagePanel />
+            <PhaseControls />
+            <AnswersPanel />
+          </main>
+          <SidePanel />
+        </div>
+      </div>
+
+      <Modal open={linksOpen} onClose={() => setLinksOpen(false)} title="Meespelen en presenteren" wide>
+        <div className="grid gap-6 sm:grid-cols-[220px_1fr]">
+          <div>
+            <QrCode text={joinUrl} size="100%" className="aspect-square" />
+            <p className="mt-2 text-center text-sm text-muted">
+              Spelcode <CodeDisplay code={v.code} className="text-fg" />
+            </p>
+          </div>
+          <div className="space-y-4 text-sm">
+            <LinkRow label="Link voor spelers" url={joinUrl} onCopy={() => copy(joinUrl, "Spelerslink")} />
+            <LinkRow label="Presentatiescherm (niet delen met spelers)" url={displayUrl} onCopy={() => copy(displayUrl, "Presentatielink")} secret />
+            <LinkRow label="Regiepaneel (bijv. op je telefoon, je moet ingelogd zijn)" url={`${origin}/host/live/${h.sessionId}`} onCopy={() => copy(`${origin}/host/live/${h.sessionId}`, "Regielink")} />
+            <p className="text-xs text-muted">Open het presentatiescherm op de laptop of computer die aan de tv of beamer hangt, en klik daar één keer om geluid en volledig scherm aan te zetten.</p>
+          </div>
+        </div>
+      </Modal>
+    </LiveCtx.Provider>
+  );
+}
+
+function LinkRow({ label, url, onCopy, secret }: { label: string; url: string; onCopy: () => void; secret?: boolean }) {
+  return (
+    <div>
+      <span className="mb-1 block font-medium">{label}</span>
+      <div className="flex gap-2">
+        <input readOnly value={secret ? url.replace(/k=.*/, "k=••••••") : url} className="h-10 min-w-0 flex-1 rounded-xl bg-panel-2 px-3 text-muted ring-1 ring-line" onFocus={(e) => e.target.select()} />
+        <Button size="md" onClick={onCopy} aria-label={`${label} kopiëren`} icon={<Copy className="size-4" />} />
+        <a href={url} target="_blank" rel="noreferrer" className="grid size-10 place-items-center rounded-xl ring-1 ring-line hover:bg-panel-2" aria-label="Openen">
+          <ExternalLink className="size-4" />
+        </a>
+      </div>
+    </div>
+  );
+}
+
+export function useNow(active: boolean) {
+  return useServerTime(active, 4);
+}

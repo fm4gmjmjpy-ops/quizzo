@@ -1,0 +1,24 @@
+# Render Blueprint: Dashboard > New > Blueprint > kies deze repository.
+# Geheime waarden (DATABASE_URL, HOST_SIGNUP_CODE) vul je in het Render-dashboard in, nooit hier.
+services:
+  - type: web
+    name: quizzo
+    runtime: node
+    region: frankfurt
+    plan: starter # altijd aan; "free" kan ook, maar slaapt na 15 minuten (zie README)
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: HOST_SIGNUP_CODE
+        sync: false
+      - key: MAX_UPLOAD_MB
+        value: "40"

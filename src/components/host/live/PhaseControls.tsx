@@ -1,0 +1,499 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import {
+  BarChart3,
+  Ban,
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  Crown,
+  Eye,
+  EyeOff,
+  Lightbulb,
+  ListOrdered,
+  Lock,
+  LockOpen,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  SkipForward,
+  Sparkles,
+  Square,
+  Timer,
+  Trophy,
+  Undo,
+  Users,
+  X,
+} from "lucide-react";
+import { Badge, Button, Field, Input, Modal, Toggle, cn } from "@/components/ui";
+import { WRAPPED_KEYS } from "@/shared/game";
+import { useLive } from "./ctx";
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-semibold text-muted">{title}</p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+export function PhaseControls() {
+  const { v, send } = useLive();
+  const h = v.host;
+  const p = v.phase;
+  const q = h.question;
+  const [breakOpen, setBreakOpen] = useState(false);
+  const [eligibleOpen, setEligibleOpen] = useState(false);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
+  const hasMedia = !!(v.question?.audio || v.question?.video);
+  const isActive = p === "QUESTION_ACTIVE" || p === "QUESTION_PAUSED";
+  const isClosed = p === "QUESTION_CLOSED" || p === "REVIEW";
+  const isRevealed = p === "ANSWER_REVEAL" || p === "ANSWER_DISTRIBUTION";
+  const wrappedSlides = v.wrapped ? v.wrapped.stats.length + 3 : 0;
+
+  const groups: ReactNode[] = [];
+
+  if (p === "LOBBY") {
+    groups.push(
+      <Group key="lobby" title="Aanmelden">
+        <Button onClick={() => send({ type: "lock", locked: !v.locked })} icon={v.locked ? <Lock className="size-4" /> : <LockOpen className="size-4" />} variant={v.locked ? "danger" : "secondary"}>
+          {v.locked ? "Aanmelden gesloten" : "Aanmelden sluiten"}
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (p === "QUESTION_PREVIEW" || p === "ROUND_INTRO") {
+    groups.push(
+      <Group key="pre" title="Voor de vraag">
+        {p === "QUESTION_PREVIEW" && (
+          <Button variant="cyan" size="lg" onClick={() => send({ type: "startTimer" })} icon={<Timer className="size-4" />} kbd="spatie">
+            {v.timer.durationMs === null ? "Antwoorden openen" : "Timer starten"}
+          </Button>
+        )}
+        {p === "QUESTION_PREVIEW" && (
+          <Button onClick={() => setEligibleOpen(true)} icon={<Users className="size-4" />}>
+            {v.eligibleTeams ? `Alleen ${v.eligibleTeams.length} teams` : "Head-to-head"}
+          </Button>
+        )}
+        {p === "QUESTION_PREVIEW" && (
+          <Button onClick={() => send({ type: "skip" }, { confirm: { title: "Vraag overslaan?", message: "De vraag telt niet mee. Je kunt hem later via het overzicht alsnog spelen.", confirmLabel: "Overslaan" } })} icon={<SkipForward className="size-4" />}>
+            Overslaan
+          </Button>
+        )}
+      </Group>,
+    );
+  }
+
+  if (isActive) {
+    groups.push(
+      <Group key="timer" title="Timer">
+        <Button variant="cyan" size="lg" onClick={() => send({ type: "toggleTimer" })} icon={p === "QUESTION_PAUSED" ? <Play className="size-4" /> : <Pause className="size-4" />} kbd="spatie">
+          {p === "QUESTION_PAUSED" ? "Hervatten" : "Pauzeren"}
+        </Button>
+        {v.timer.durationMs !== null && (
+          <>
+            <Button onClick={() => send({ type: "addTime", seconds: 5 })}>+5 s</Button>
+            <Button onClick={() => send({ type: "addTime", seconds: 10 })}>+10 s</Button>
+          </>
+        )}
+        <Button variant="danger" onClick={() => send({ type: "close" })} icon={<Square className="size-4" />}>
+          Antwoorden sluiten
+        </Button>
+      </Group>,
+    );
+  }
+
+  if ((p === "QUESTION_PREVIEW" || isActive) && hasMedia) {
+    groups.push(
+      <Group key="media" title={v.question?.video ? "Video" : "Audio"}>
+        <Button onClick={() => send({ type: "media", action: "play" })} icon={<Play className="size-4" />}>
+          Afspelen
+        </Button>
+        <Button onClick={() => send({ type: "media", action: "pause" })} icon={<Pause className="size-4" />}>
+          Pauze
+        </Button>
+        <Button onClick={() => send({ type: "media", action: "restart" })} icon={<RotateCcw className="size-4" />}>
+          Opnieuw
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (v.question && v.question.hintCount > 0 && (p === "QUESTION_PREVIEW" || isActive)) {
+    groups.push(
+      <Group key="hint" title="Hints">
+        <Button onClick={() => send({ type: "hint" })} disabled={v.question.hints.length >= v.question.hintCount} icon={<Lightbulb className="size-4" />}>
+          Volgende hint ({v.question.hints.length}/{v.question.hintCount})
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (isClosed && q) {
+    groups.push(
+      <Group key="closed" title="Na het sluiten">
+        <Button variant="gold" size="lg" onClick={() => send({ type: "reveal" })} icon={<Eye className="size-4" />} kbd="R">
+          Antwoord onthullen
+        </Button>
+        <Button onClick={() => send({ type: "reopen", seconds: 15 })} icon={<RefreshCw className="size-4" />}>
+          Heropenen (+15 s)
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (isRevealed && q) {
+    const canStep = q.type === "mc" && v.question && v.question.options.length > 2 && v.revealStep < v.question.options.length - 1;
+    groups.push(
+      <Group key="rev" title="Onthulling">
+        {["mc", "truefalse", "higherlower"].includes(q.type) && (
+          <Button onClick={() => send({ type: "distribution" })} icon={<BarChart3 className="size-4" />} variant={p === "ANSWER_DISTRIBUTION" ? "primary" : "secondary"}>
+            Verdeling
+          </Button>
+        )}
+        {["open", "list", "number", "estimate"].includes(q.type) && (
+          <Button onClick={() => send({ type: "openAnswers" })} icon={h.state.showOpenAnswers ? <EyeOff className="size-4" /> : <Eye className="size-4" />}>
+            {h.state.showOpenAnswers ? "Antwoorden verbergen" : "Alle antwoorden tonen"}
+          </Button>
+        )}
+        {canStep && (
+          <Button onClick={() => send({ type: "revealStep" })} icon={<X className="size-4" />}>
+            Fout antwoord wegstrepen
+          </Button>
+        )}
+        {h.state.highlightAnswerId && (
+          <Button onClick={() => send({ type: "highlight", answerId: null })} icon={<EyeOff className="size-4" />}>
+            Uitgelicht antwoord verbergen
+          </Button>
+        )}
+      </Group>,
+    );
+  }
+
+  if (q && (isClosed || isRevealed)) {
+    groups.push(
+      <Group key="fix" title="Corrigeren">
+        <Button onClick={() => send({ type: "replay" }, { confirm: { title: "Vraag opnieuw spelen?", message: "Alle teams krijgen een nieuwe poging. De vorige antwoorden tellen niet meer mee.", confirmLabel: "Opnieuw spelen" } })} icon={<Undo className="size-4" />}>
+          Opnieuw spelen
+        </Button>
+        <Button
+          variant={h.state.invalidated.includes(q.id) ? "danger" : "secondary"}
+          onClick={() =>
+            send(
+              { type: "invalidate", questionId: q.id, invalid: !h.state.invalidated.includes(q.id) },
+              h.state.invalidated.includes(q.id) ? undefined : { confirm: { title: "Vraag ongeldig verklaren?", message: "Niemand krijgt punten voor deze vraag. De scores worden direct herberekend.", confirmLabel: "Ongeldig verklaren", danger: true } },
+            )
+          }
+          icon={<Ban className="size-4" />}
+        >
+          {h.state.invalidated.includes(q.id) ? "Weer laten meetellen" : "Ongeldig verklaren"}
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (p === "LEADERBOARD") {
+    groups.push(
+      <Group key="lb" title="Tussenstand">
+        {(["top5", "top10", "all"] as const).map((m) => (
+          <Button key={m} variant={v.leaderboardMode.mode === m ? "primary" : "secondary"} onClick={() => send({ type: "leaderboard", mode: m, page: 0 })}>
+            {m === "top5" ? "Top 5" : m === "top10" ? "Top 10" : "Iedereen"}
+          </Button>
+        ))}
+        {v.leaderboardMode.mode === "all" && (
+          <>
+            <Button onClick={() => send({ type: "leaderboard", page: Math.max(0, v.leaderboardMode.page - 1) })} icon={<ChevronLeft className="size-4" />} aria-label="Vorige pagina" />
+            <Button onClick={() => send({ type: "leaderboard", page: v.leaderboardMode.page + 1 })} icon={<ChevronRight className="size-4" />} aria-label="Volgende pagina" />
+          </>
+        )}
+        <Button onClick={() => send({ type: "back" })} kbd="Esc">
+          Sluiten
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (p === "BREAK" || p === "WHEEL") {
+    groups.push(
+      <Group key="ov" title={p === "BREAK" ? "Pauze" : "Rad van fortuin"}>
+        {p === "WHEEL" && (
+          <Button variant="gold" onClick={() => send({ type: "wheel" })} icon={<RefreshCw className="size-4" />}>
+            Nog een keer draaien
+          </Button>
+        )}
+        {p === "BREAK" && (
+          <Button onClick={() => setBreakOpen(true)} icon={<Coffee className="size-4" />}>
+            Pauze aanpassen
+          </Button>
+        )}
+        <Button onClick={() => send({ type: "back" })} kbd="Esc">
+          Terug naar de quiz
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (p === "FINAL_INTRO" || p === "FINAL_PODIUM") {
+    const steps = h.state.podiumSteps;
+    groups.push(
+      <Group key="fin" title="Finale">
+        {v.podiumStep < steps && (
+          <Button variant="gold" size="lg" onClick={() => send({ type: "podiumNext" })} icon={<Trophy className="size-4" />}>
+            {podiumLabel(v.podiumStep, steps)}
+          </Button>
+        )}
+        <Button onClick={() => send({ type: "finish" })} icon={<Crown className="size-4" />}>
+          Quiz afronden
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (p === "FINISHED" || p === "WRAPPED") {
+    groups.push(
+      <Group key="wr" title="Quiz Wrapped">
+        {p === "FINISHED" ? (
+          <Button variant="primary" size="lg" onClick={() => send({ type: "wrapped", slide: 0 })} icon={<Sparkles className="size-4" />}>
+            Quiz Wrapped tonen
+          </Button>
+        ) : (
+          <>
+            <Button onClick={() => send({ type: "wrapped", slide: Math.max(0, v.wrappedSlide - 1) })} icon={<ChevronLeft className="size-4" />}>
+              Vorige
+            </Button>
+            <Badge>
+              {v.wrappedSlide + 1} / {wrappedSlides || "…"}
+            </Badge>
+            <Button variant="primary" onClick={() => send({ type: "wrapped", slide: Math.min(Math.max(0, wrappedSlides - 1), v.wrappedSlide + 1) })} icon={<ChevronRight className="size-4" />}>
+              Volgende
+            </Button>
+          </>
+        )}
+        <Button onClick={() => setWrappedOpen(true)} icon={<ListOrdered className="size-4" />}>
+          Statistieken kiezen
+        </Button>
+        <a href={`/host/results/${h.sessionId}`} className="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[15px] font-semibold ring-1 ring-line hover:bg-panel-2">
+          <BarChart3 className="size-4" /> Uitslag en export
+        </a>
+      </Group>,
+    );
+  }
+
+  if (h.buzzer.length > 0 && q?.type === "buzzer") {
+    groups.push(
+      <Group key="buzz" title="Buzzer — eerste druk wint">
+        <div className="w-full space-y-1.5">
+          {h.buzzer.map((b, i) => (
+            <div key={b.teamId} className={cn("flex items-center gap-2 rounded-xl px-3 py-2 ring-1", b.result === "correct" ? "bg-good/10 ring-good/40" : b.result === "incorrect" ? "bg-bad/10 ring-bad/30" : "ring-line")}>
+              <span className="w-6 text-sm font-bold text-muted">{i + 1}</span>
+              <span className="flex-1 font-semibold">{b.name}</span>
+              <span className="text-xs tabular-nums text-muted">+{Math.max(0, b.adjustedAt - h.buzzer[0].adjustedAt)} ms</span>
+              <Button size="sm" variant="good" onClick={() => send({ type: "buzzerJudge", teamId: b.teamId, correct: true })}>
+                Goed
+              </Button>
+              <Button size="sm" variant="danger" onClick={() => send({ type: "buzzerJudge", teamId: b.teamId, correct: false })}>
+                Fout
+              </Button>
+            </div>
+          ))}
+          <Button size="sm" onClick={() => send({ type: "buzzerReset" }, { confirm: { title: "Buzzer resetten?", message: "Alle drukken worden gewist en de buzzer gaat weer open.", confirmLabel: "Resetten" } })}>
+            Buzzer resetten
+          </Button>
+        </div>
+      </Group>,
+    );
+  }
+
+  if (h.wager && (p === "QUESTION_PREVIEW" || isActive)) {
+    const set = h.wager.filter((w) => w.wager !== null).length;
+    groups.push(
+      <Group key="wager" title={`Inzetten (${set}/${h.wager.length})`}>
+        <div className="flex flex-wrap gap-1.5 text-sm">
+          {h.wager.map((w) => (
+            <Badge key={w.teamId} tone={w.wager === null ? "neutral" : "gold"}>
+              {w.name}: {w.wager ?? "—"}
+            </Badge>
+          ))}
+        </div>
+      </Group>,
+    );
+  }
+
+  return (
+    <section className="rounded-2xl bg-panel p-4 ring-1 ring-line">
+      {groups.length ? <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3 [&>*:only-child]:sm:col-span-2">{groups}</div> : <p className="text-sm text-muted">Gebruik ‘{h.next.label}’ om verder te gaan.</p>}
+      <QuickActions onBreak={() => setBreakOpen(true)} />
+      <BreakModal open={breakOpen} onClose={() => setBreakOpen(false)} />
+      <EligibleModal open={eligibleOpen} onClose={() => setEligibleOpen(false)} />
+      <WrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} />
+    </section>
+  );
+}
+
+function podiumLabel(step: number, steps: number) {
+  const places = steps - 1;
+  if (step >= places) return "Volledige ranglijst tonen";
+  const place = places - step;
+  return place === 1 ? "Winnaar onthullen" : `${place}e plaats onthullen`;
+}
+
+function QuickActions({ onBreak }: { onBreak: () => void }) {
+  const { v, send } = useLive();
+  const p = v.phase;
+  const midQuestion = ["QUESTION_ACTIVE", "QUESTION_PAUSED", "COUNTDOWN"].includes(p);
+  const done = ["FINAL_INTRO", "FINAL_PODIUM", "FINISHED", "WRAPPED"].includes(p);
+  if (done || p === "LOBBY") return null;
+  return (
+    <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+      {p !== "LEADERBOARD" && (
+        <Button size="sm" variant="ghost" disabled={midQuestion} onClick={() => send({ type: "leaderboard" })} icon={<BarChart3 className="size-4" />} kbd="S">
+          Tussenstand
+        </Button>
+      )}
+      {p !== "BREAK" && (
+        <Button size="sm" variant="ghost" disabled={midQuestion} onClick={onBreak} icon={<Coffee className="size-4" />}>
+          Pauze
+        </Button>
+      )}
+      {v.settings.mechanics.wheel && p !== "WHEEL" && (
+        <Button size="sm" variant="ghost" disabled={midQuestion} onClick={() => send({ type: "wheel" })} icon={<RefreshCw className="size-4" />}>
+          Rad draaien
+        </Button>
+      )}
+      <Button size="sm" variant="ghost" onClick={() => send({ type: "reactions", on: !v.reactionsEnabled })} icon={v.reactionsEnabled ? <EyeOff className="size-4" /> : <Eye className="size-4" />}>
+        {v.reactionsEnabled ? "Reacties uit" : "Reacties aan"}
+      </Button>
+      <span className="flex-1" />
+      <Button
+        size="sm"
+        variant="ghost"
+        className="text-gold"
+        disabled={midQuestion}
+        onClick={() => send({ type: "final" }, { confirm: { title: "Direct naar de finale?", message: "Alle gesloten vragen worden meegeteld en de rest van de quiz wordt overgeslagen.", confirmLabel: "Naar de finale" } })}
+        icon={<Trophy className="size-4" />}
+      >
+        Naar finale
+      </Button>
+    </div>
+  );
+}
+
+function BreakModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { v, send } = useLive();
+  const [minutes, setMinutes] = useState(String(v.host.settings.breakMinutes));
+  const [message, setMessage] = useState(v.host.settings.breakMessage);
+  const [qr, setQr] = useState(true);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Pauze"
+      footer={
+        <>
+          <Button onClick={onClose}>Annuleren</Button>
+          <Button
+            variant="primary"
+            onClick={async () => {
+              const r = await send({ type: "break", minutes: Number(minutes) || null, message, showQr: qr });
+              if (r) onClose();
+            }}
+          >
+            {v.phase === "BREAK" ? "Bijwerken" : "Pauze starten"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Duur in minuten" hint="Leeg = zonder aftelklok.">
+          <Input type="number" min={1} max={120} value={minutes} onChange={(e) => setMinutes(e.target.value)} className="w-28" />
+        </Field>
+        <Field label="Tekst op het scherm">
+          <Input value={message} maxLength={200} onChange={(e) => setMessage(e.target.value)} />
+        </Field>
+        <Toggle checked={qr} onChange={setQr} label="QR-code tonen" hint="Zodat nieuwe teams kunnen aansluiten tijdens de pauze." />
+      </div>
+    </Modal>
+  );
+}
+
+function EligibleModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { v, send } = useLive();
+  const [sel, setSel] = useState<string[]>(v.eligibleTeams ?? []);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Head-to-head"
+      footer={
+        <>
+          {v.eligibleTeams && (
+            <Button
+              onClick={async () => {
+                if (await send({ type: "eligible", teamIds: null })) onClose();
+              }}
+            >
+              Iedereen laten antwoorden
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={sel.length < 1}
+            onClick={async () => {
+              if (await send({ type: "eligible", teamIds: sel })) onClose();
+            }}
+          >
+            Alleen deze {sel.length} teams
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-muted">Kies welke teams deze vraag mogen beantwoorden. De rest kijkt mee.</p>
+      <div className="grid max-h-[50vh] gap-1.5 overflow-auto sm:grid-cols-2">
+        {v.host.teams.map((t) => (
+          <label key={t.id} className={cn("flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 ring-1", sel.includes(t.id) ? "bg-volt/15 ring-volt" : "ring-line")}>
+            <input type="checkbox" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} className="accent-[var(--color-volt)]" />
+            <span className="flex-1 truncate font-medium">{t.name}</span>
+            <span className="text-xs tabular-nums text-muted">{t.total} pt</span>
+          </label>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function WrappedModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { v, send } = useLive();
+  const current = v.host.state.wrappedConfig;
+  const [sel, setSel] = useState<string[]>(current ?? WRAPPED_KEYS.map((k) => k.key));
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Welke statistieken toon je?"
+      footer={
+        <Button
+          variant="primary"
+          onClick={async () => {
+            if (await send({ type: "wrappedConfig", keys: sel })) onClose();
+          }}
+        >
+          Opslaan
+        </Button>
+      }
+    >
+      <p className="mb-3 text-sm text-muted">Statistieken zonder gegevens (bijvoorbeeld zonder schattingsvragen) worden automatisch overgeslagen.</p>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {WRAPPED_KEYS.map((k) => (
+          <label key={k.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-panel-2">
+            <input type="checkbox" checked={sel.includes(k.key)} onChange={(e) => setSel(e.target.checked ? [...sel, k.key] : sel.filter((x) => x !== k.key))} className="accent-[var(--color-volt)]" />
+            <span className="text-sm">{k.title}</span>
+          </label>
+        ))}
+      </div>
+    </Modal>
+  );
+}

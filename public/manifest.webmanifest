@@ -1,0 +1,16 @@
+{
+  "name": "QUIZZO Quizmaster",
+  "short_name": "QUIZZO",
+  "description": "Bedien je live pubquiz vanaf je telefoon of laptop.",
+  "start_url": "/host",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090B24",
+  "theme_color": "#090B24",
+  "lang": "nl",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
