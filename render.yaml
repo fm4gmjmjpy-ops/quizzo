@@ -5,7 +5,7 @@ services:
     name: quizzo
     runtime: node
     region: frankfurt
-    plan: starter # altijd aan; "free" kan ook, maar slaapt na 15 minuten (zie README)
+    plan: free # gratis; slaapt na 15 minuten zonder bezoekers. "starter" (ca. $7/maand) blijft altijd aan
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
