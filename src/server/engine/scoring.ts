@@ -159,6 +159,8 @@ export function autoJudge(q: Question, payload: any): AutoJudgement {
     }
     case "buzzer":
       return { result: "review", score: 0 };
+    case "challenge":
+      return payload?.join ? { result: "review", score: 0 } : { result: "none", score: 0 };
   }
 }
 
@@ -300,6 +302,15 @@ export function computeScores(input: ScoreInput): ScoreTable {
           reasons.push("Vraag ongeldig verklaard");
         } else if (r.tiebreak) {
           reasons.push("Beslissingsvraag (geen punten)");
+        } else if (q.type === "challenge") {
+          // geslaagd +punten, mislukt −straf, overgeslagen/niet beoordeeld 0
+          if (status === "correct") {
+            points = q.points;
+            reasons.push(`Challenge geslaagd (+${q.points})`);
+          } else if (status === "incorrect" && a.payload?.join) {
+            points = -q.penalty;
+            if (q.penalty) reasons.push(`Challenge mislukt (−${q.penalty})`);
+          } else if (!a.payload?.join) reasons.push("Overgeslagen");
         } else if (q.special === "wager") {
           const wager = Math.max(0, Number(state.wagers[a.team_id]?.[q.id] ?? 0));
           if (status === "review") points = 0;

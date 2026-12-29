@@ -111,7 +111,7 @@ export function StagePanel() {
           <NextButton className="ml-auto hidden lg:inline-flex" />
         </div>
         <p className="mt-2 hidden text-right text-xs text-muted lg:block">
-          {h.next.label !== "—" && <>Sneltoetsen: → volgende · spatie timer · R onthullen · S stand · F volledig scherm</>}
+          {h.next.label !== "—" && <>Sneltoetsen: → of Enter volgende · ← vorige · spatie timer · R onthullen · S stand · L aanmelden · P pauze · ? overzicht</>}
         </p>
       </div>
 

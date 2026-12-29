@@ -56,7 +56,7 @@ export default function Results({ sessionId }: { sessionId: string }) {
         await new Promise((r) => setTimeout(r, 250));
         const { toPng } = await import("html-to-image");
         const [w, hgt] = png === "landscape" ? [1920, 1080] : [1080, 1920];
-        const url = await toPng(el, { width: w, height: hgt, pixelRatio: 1, cacheBust: true, backgroundColor: "#090B24" });
+        const url = await toPng(el, { width: w, height: hgt, pixelRatio: 1, cacheBust: true, backgroundColor: "#111111" });
         if (cancelled) return;
         const a = document.createElement("a");
         a.href = url;

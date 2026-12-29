@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicView } from "@/shared/game";
 import { isSoundOn, type QuizSettings, type SoundKey } from "@/shared/quiz";
 import { emitAck, getSocket, remainingOf, useRealtime, useServerTime } from "@/lib/realtime";
-import { play, unlockAudio, audioUnlocked } from "@/lib/sfx";
+import { play, unlockAudio, audioUnlocked, setVolume } from "@/lib/sfx";
+import { BreakPsmr, FinalIntroPsmr, Opening, RoundIntroPsmr } from "@/components/display/PsmrScreens";
 import { CodeDisplay, fireConfetti, Logo, QrCode, StageBackground, TeamAvatar } from "@/components/stage";
 import { QuestionStage } from "@/components/display/QuestionStage";
 import { LeaderboardStage } from "@/components/display/Leaderboard";
@@ -75,8 +76,9 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
   };
 
   return (
-    <main className={cn("stage relative h-[100dvh] w-screen select-none overflow-hidden bg-ink text-white", hideCursor && started && "cursor-none")}>
-      <StageBackground accent={v?.round?.color ?? "#7847FF"} image={v?.background} intensity={v?.phase === "QUESTION_ACTIVE" ? 0.6 : 1} />
+    <main data-motion={v?.motion ?? "full"} className={cn("stage relative h-[100dvh] w-screen select-none overflow-hidden bg-ink text-white", hideCursor && started && "cursor-none")}>
+      <StageBackground accent="#E60026" image={v?.background} intensity={v?.phase === "QUESTION_ACTIVE" ? 0.55 : 1} beams={v?.motion !== "off"} skyline={!v || !["QUESTION_ACTIVE", "QUESTION_PREVIEW", "QUESTION_PAUSED", "QUESTION_CLOSED", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION", "REVIEW", "ROUND_INTRO", "QUIZ_INTRO", "BREAK"].includes(v.phase)} />
+      {v && <Preload urls={v.preload} />}
       {v ? <Screens v={v} em={em} soundOn={started} /> : (
         <div className="relative grid size-full place-items-center text-center">
           <div>
@@ -96,8 +98,8 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
           <motion.div exit={{ opacity: 0 }} className="absolute inset-0 z-50 grid place-items-center bg-ink/80 backdrop-blur-md">
             <div className="flex flex-col items-center gap-[1.6em] text-center">
               <Logo size="lg" />
-              <p className="max-w-[30em] text-[1.4em] text-white/75">Klik om het presentatiescherm te starten. Dit zet het geluid aan en opent het volledige scherm.</p>
-              <button onClick={start} className="flex items-center gap-[0.6em] rounded-[1em] bg-cyan px-[1.6em] py-[0.8em] text-[1.6em] font-bold text-ink shadow-[0_20px_60px_-20px_#20DBFF]">
+              <p className="max-w-[30em] text-[1.4em] text-white/75">Klik om het presentatiescherm te starten. Dit zet het geluid aan en opent het volledige scherm. Er speelt nooit vanzelf geluid af zonder deze klik.</p>
+              <button onClick={start} className="title-lg flex items-center gap-[0.6em] bg-red px-[1.6em] py-[0.6em] text-[2em] text-offwhite shadow-[0_20px_60px_-20px_#E60026] [clip-path:polygon(4%_0,100%_0,96%_100%,0_100%)]">
                 <Volume2 className="size-[1.2em]" /> Presentatie starten
               </button>
               <button onClick={() => setStarted(true)} className="text-[1.1em] text-white/50 underline-offset-4 hover:underline">
@@ -116,6 +118,24 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
   );
 }
 
+/** Laadt de media van de volgende vraag alvast in */
+function Preload({ urls }: { urls: string[] }) {
+  useEffect(() => {
+    for (const u of urls) {
+      if (/\.(mp4|webm)$|video/i.test(u)) continue;
+      const img = new Image();
+      img.src = u;
+    }
+  }, [urls.join("|")]);
+  return (
+    <div className="hidden" aria-hidden>
+      {urls.map((u) => (
+        <link key={u} rel="prefetch" href={u} />
+      ))}
+    </div>
+  );
+}
+
 function toggleFullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen?.().catch(() => {});
@@ -129,6 +149,7 @@ function sfxOn(v: PublicView, key: SoundKey) {
 
 function Screens({ v, em, soundOn }: { v: PublicView; em: number; soundOn: boolean }) {
   const prev = useRef<string>("");
+  useEffect(() => setVolume(v.volume), [v.volume]);
   const now = useServerTime(["QUESTION_ACTIVE", "COUNTDOWN", "BREAK", "ROUND_END"].includes(v.phase), 15);
 
   // geluiden bij faseovergangen
@@ -194,11 +215,11 @@ function Screen({ v, now, em, soundOn }: { v: PublicView; now: number; em: numbe
     case "LOBBY":
       return <Lobby v={v} soundOn={soundOn} />;
     case "QUIZ_INTRO":
-      return <Intro v={v} />;
+      return v.settings.mechanics.openingAnimation ? <Opening v={v} motionMode={v.motion} /> : <Intro v={v} />;
     case "TEAMS_PARADE":
       return <Parade v={v} />;
     case "ROUND_INTRO":
-      return <RoundIntro v={v} />;
+      return <RoundIntroPsmr r={v.round!} />;
     case "COUNTDOWN":
       return <Countdown v={v} now={now} />;
     case "QUESTION_PREVIEW":
@@ -214,11 +235,11 @@ function Screen({ v, now, em, soundOn }: { v: PublicView; now: number; em: numbe
     case "LEADERBOARD":
       return v.leaderboardHidden || !v.leaderboard ? <SecretBoard /> : <LeaderboardStage rows={v.leaderboard} mode={v.leaderboardMode.mode} page={v.leaderboardMode.page} roundLabel={v.round && !v.round.tiebreak ? `Na ronde ${v.round.number}` : undefined} />;
     case "BREAK":
-      return <Break v={v} now={now} />;
+      return <BreakPsmr v={v} now={now} />;
     case "WHEEL":
       return <Wheel v={v} />;
     case "FINAL_INTRO":
-      return <FinalIntro />;
+      return <FinalIntroPsmr motionMode={v.motion} />;
     case "FINAL_PODIUM": {
       const order = revealOrder(v.leaderboard ?? []);
       if (v.podiumStep > order.length) return <LeaderboardStage rows={v.leaderboard ?? []} mode="all" page={0} title="Eindstand" />;
@@ -243,59 +264,68 @@ function Lobby({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
     lastCount.current = count;
   }, [count, soundOn, v]);
   const unit = v.settings.playMode === "individual" ? (count === 1 ? "speler" : "spelers") : count === 1 ? "team" : "teams";
+  const subtitle = (v.settings as any).subtitle || "Eindhoven – 31 december 2026";
   return (
-    <div className="grid size-full grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-[3em] px-[4.5em] py-[3.5em] portrait:grid-cols-1 portrait:grid-rows-[auto_minmax(0,1fr)] portrait:gap-[2em] portrait:px-[3em] portrait:py-[3em]">
-      <section className="flex min-w-0 flex-col portrait:gap-[2em]">
-        <Logo size="md" src={v.logo} className="!text-[2.4em]" />
-        <h1 className="font-display mt-[0.9em] text-balance text-[3.4em] font-extrabold leading-[1.05]">{v.title}</h1>
-        {v.description && <p className="mt-[0.5em] line-clamp-2 max-w-[30em] text-[1.4em] text-white/60">{v.description}</p>}
+    <div className="relative grid size-full grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-[3em] px-[4em] pb-[3em] pt-[3em] portrait:grid-cols-1 portrait:grid-rows-[auto_minmax(0,1fr)] portrait:gap-[2em] portrait:px-[3em]">
+      <section className="flex min-w-0 flex-col portrait:gap-[1.4em]">
+        <div className="flex items-start justify-between gap-[1em]">
+          <Logo size="md" src={v.logo} className="!text-[3.4em]" />
+          <p className="label-caps pt-[0.6em] text-right text-[1.1em] text-gold">{subtitle}</p>
+        </div>
+        <h1 className="title-xl mt-[0.6em] text-balance text-[5.6em] text-offwhite">Wachten op de deelnemers</h1>
+        <p className="title-lg mt-[0.3em] line-clamp-2 text-balance text-[1.9em] text-offwhite/70">{v.title}</p>
         <div className="mt-auto portrait:mt-0">
           <div className="flex items-center gap-[2em]">
-            <QrCode text={v.joinUrl} size="15em" className="shrink-0" />
+            <div className="relative shrink-0 bg-red p-[0.6em] [clip-path:polygon(0_0,100%_0,100%_88%,88%_100%,0_100%)]">
+              <QrCode text={v.joinUrl} size="14em" className="!rounded-none !shadow-none" />
+            </div>
             <div className="min-w-0">
-              <p className="text-balance text-[1.8em] font-semibold leading-tight text-cyan">Scan de QR-code om mee te spelen</p>
-              <p className="mt-[0.9em] text-[1.2em] text-white/55">of ga naar</p>
-              <p className="truncate text-[1.9em] font-semibold">{joinShort}</p>
+              <p className="title-lg text-balance text-[2.4em] text-offwhite">Scan en speel mee met je telefoon</p>
+              <p className="mt-[0.7em] text-[1.2em] text-white/55">of ga naar</p>
+              <p className="truncate text-[1.8em] font-semibold">{joinShort}</p>
             </div>
           </div>
-          <p className="mt-[1.4em] text-[1.2em] text-white/55">Spelcode</p>
-          <CodeDisplay code={v.code} className="text-[6.4em] leading-[0.95] text-white" />
+          <div className="mt-[1.2em] flex items-end gap-[1em]">
+            <span className="label-caps pb-[0.9em] text-[1.2em] text-white/55">Spelcode</span>
+            <CodeDisplay code={v.code} className="title-xl text-[6.4em] text-offwhite" />
+          </div>
         </div>
       </section>
-      <section className="flex min-h-0 min-w-0 flex-col rounded-[2em] bg-[#0f1236]/70 p-[2em] ring-1 ring-white/10 backdrop-blur-sm">
+      <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-[#161616]/85 p-[2em] ring-1 ring-white/10 backdrop-blur-sm">
+        <div className="absolute inset-x-0 top-0 h-[0.4em] bg-red" />
         <div className="mb-[1.2em] flex items-baseline gap-[0.5em]">
-          <motion.span key={count} initial={{ scale: 1.4, color: "#20DBFF" }} animate={{ scale: 1, color: "#ffffff" }} className="font-display tabular text-[4em] font-extrabold leading-none">
+          <motion.span key={count} initial={{ scale: 1.5, color: "#E60026" }} animate={{ scale: 1, color: "#F7F5F0" }} className="title-xl tabular text-[5em]">
             {count}
           </motion.span>
-          <span className="text-[1.6em] text-white/70">{unit} verbonden</span>
-          {v.locked && <span className="ml-auto rounded-full bg-bad/20 px-[0.8em] py-[0.2em] text-[1em] font-semibold text-[#ffb3bf]">Deelnemen gesloten</span>}
+          <span className="label-caps text-[1.4em] text-white/70">{unit} binnen</span>
+          {v.locked && <span className="ml-auto bg-bad/20 px-[0.8em] py-[0.2em] text-[1em] font-semibold text-[#ffb3bf]">Deelnemen gesloten</span>}
         </div>
         {count === 0 ? (
           <div className="grid flex-1 place-items-center text-center">
             <div>
               <div className="mx-auto mb-[1em] flex w-fit gap-[0.5em]">
                 {[0, 1, 2].map((i) => (
-                  <motion.span key={i} className="size-[0.9em] rounded-full bg-cyan" animate={{ opacity: [0.2, 1, 0.2], y: [0, -6, 0] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.2 }} />
+                  <motion.span key={i} className="size-[0.9em] bg-red [clip-path:polygon(0_0,100%_0,50%_100%)]" animate={{ opacity: [0.2, 1, 0.2], y: [0, -6, 0] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.2 }} />
                 ))}
               </div>
-              <p className="text-[1.6em] text-white/60">Wachten op de eerste deelnemers…</p>
+              <p className="text-[1.6em] text-white/60">Het eerste team mag zich melden.</p>
             </div>
           </div>
         ) : (
-          <div className={cn("grid min-h-0 flex-1 content-start gap-[0.8em] overflow-hidden", many ? "grid-cols-4" : "grid-cols-3")}>
+          <div className={cn("grid min-h-0 flex-1 content-start gap-[0.7em] overflow-hidden", count > 30 ? "grid-cols-4" : many ? "grid-cols-3" : "grid-cols-2")}>
             <AnimatePresence>
               {v.teams.map((t) => (
                 <motion.div
                   key={t.id}
                   layout
-                  initial={{ opacity: 0, scale: 0.4, y: 30 }}
-                  animate={{ opacity: t.online ? 1 : 0.45, scale: 1, y: 0 }}
+                  initial={{ opacity: 0, x: 60, skewX: -12 }}
+                  animate={{ opacity: t.online ? 1 : 0.45, x: 0, skewX: 0 }}
                   exit={{ opacity: 0, scale: 0.6 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 22 }}
-                  className="flex min-w-0 items-center gap-[0.6em] rounded-[1em] bg-white/[0.06] p-[0.6em] pr-[0.9em] ring-1 ring-white/10"
+                  transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                  className="flex min-w-0 items-center gap-[0.6em] border-l-[0.3em] border-red bg-white/[0.05] p-[0.5em] pr-[0.9em]"
                 >
-                  <TeamAvatar avatar={t.avatar} photo={t.photo} name={t.name} size={many ? "2.2em" : "2.8em"} />
-                  <span className={cn("truncate font-semibold", many ? "text-[1.15em]" : "text-[1.35em]")}>{t.name}</span>
+                  <TeamAvatar avatar={t.avatar} photo={t.photo} name={t.name} size={count > 30 ? "1.9em" : many ? "2.2em" : "2.8em"} />
+                  <span className={cn("title-lg truncate", count > 30 ? "text-[1.15em]" : many ? "text-[1.35em]" : "text-[1.7em]")}>{t.name}</span>
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -321,7 +351,7 @@ function Intro({ v }: { v: PublicView }) {
       ))}
       <div className="relative">
         <motion.div initial={{ scale: 0.3, opacity: 0, rotate: -6 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 120, damping: 12, delay: 0.2 }}>
-          <Logo size="xl" src={v.logo} className="!text-[9em] drop-shadow-[0_0_60px_rgba(120,71,255,.6)]" />
+          <Logo size="xl" src={v.logo} className="!text-[9em] drop-shadow-[0_0_60px_rgba(230,0,38,.6)]" />
         </motion.div>
         <motion.h1 initial={{ opacity: 0, y: 30, letterSpacing: "0.2em" }} animate={{ opacity: 1, y: 0, letterSpacing: "-0.02em" }} transition={{ delay: 1, duration: 0.9, ease: [0.16, 1, 0.3, 1] }} className="font-display mt-[0.5em] text-balance text-[4em] font-extrabold">
           {v.title}
@@ -340,7 +370,7 @@ function Parade({ v }: { v: PublicView }) {
   const size = n <= 4 ? "6em" : n <= 9 ? "4.4em" : n <= 16 ? "3.4em" : "2.4em";
   return (
     <div className="flex size-full flex-col px-[4em] py-[3em]">
-      <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-center text-[4em] font-extrabold">
+      <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="title-xl text-center text-[5.4em]">
         Vanavond strijden mee
       </motion.h1>
       <div className="mt-[1.5em] grid flex-1 content-center gap-[1.2em]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}>
@@ -359,44 +389,9 @@ function Parade({ v }: { v: PublicView }) {
 
 /* ---------------- ronde ---------------- */
 
-function RoundIntro({ v }: { v: PublicView }) {
-  const r = v.round!;
-  const color = r.color;
-  return (
-    <div className="relative flex size-full items-center overflow-hidden px-[6em]">
-      {r.image && <img src={r.image} alt="" className="absolute inset-0 size-full object-cover opacity-25" />}
-      <motion.div className="absolute -right-[8em] top-1/2 font-display text-[44em] font-black leading-none" style={{ color, opacity: 0.12, y: "-50%" }} initial={{ x: 200, opacity: 0 }} animate={{ x: 0, opacity: 0.12 }} transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}>
-        {r.tiebreak ? "!" : r.number}
-      </motion.div>
-      <div className="relative max-w-[60em]">
-        <motion.p initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="font-display text-[2.4em] font-bold" style={{ color }}>
-          {r.tiebreak ? "Beslissingsvraag" : `Ronde ${r.number}`}
-        </motion.p>
-        {r.mystery ? (
-          <motion.h1 initial={{ opacity: 0, filter: "blur(24px)", scale: 1.1 }} animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }} transition={{ delay: 0.9, duration: 1.2 }} className="font-display mt-[0.2em] text-balance text-[7em] font-extrabold leading-[0.98]">
-            {r.title}
-          </motion.h1>
-        ) : (
-          <motion.h1 initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="font-display mt-[0.2em] text-balance text-[7em] font-extrabold leading-[0.98]">
-            {r.title}
-          </motion.h1>
-        )}
-        {r.mystery && <motion.p initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.6 }} className="absolute top-[3.2em] font-display text-[5em] font-extrabold text-white/50">Mystery round</motion.p>}
-        {r.description && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="mt-[0.8em] max-w-[36em] text-[1.8em] text-white/70">
-            {r.description}
-          </motion.p>
-        )}
-        <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.5, duration: 0.9 }} className="mt-[1.4em] h-[0.4em] w-[12em] origin-left rounded-full" style={{ background: color }} />
-        <p className="mt-[1em] text-[1.4em] text-white/55">{r.questionCount} {r.questionCount === 1 ? "vraag" : "vragen"}</p>
-      </div>
-    </div>
-  );
-}
-
 function Countdown({ v, now }: { v: PublicView; now: number }) {
   const n = v.countdownEndsAt ? Math.max(1, Math.min(3, Math.ceil((v.countdownEndsAt - now) / 1000))) : 3;
-  const color = ["#FF4081", "#FFD344", "#20DBFF"][n - 1];
+  const color = ["#FF3D5A", "#F5C542", "#F7F5F0"][n - 1];
   return (
     <div className="grid size-full place-items-center">
       <AnimatePresence mode="popLayout">
@@ -421,28 +416,47 @@ function QuestionScreen({ v, now, em, soundOn }: { v: PublicView; now: number; e
   const lastSeq = useRef<number>(-1);
   const [audioPlaying, setAudioPlaying] = useState(false);
 
+  // videofragment: vraagdeel (start → stop) en onthuldeel (revealStart → revealStop)
+  const clip = q.clip;
+  const segment = v.media.segment ?? "question";
+  const seg = useRef<{ from: number; to: number | null }>({ from: clip?.start ?? 0, to: clip?.stop ?? null });
   useEffect(() => {
     if (v.media.seq === lastSeq.current) return;
+    const first = lastSeq.current === -1;
     lastSeq.current = v.media.seq;
     const el = q.video ? videoRef.current : audioRef.current;
     if (!el) return;
-    if ((v.media as any).restart) el.currentTime = 0;
+    el.volume = Math.max(0, Math.min(1, v.volume / 100));
+    const reveal = segment === "reveal" && clip && clip.revealStart !== null;
+    seg.current = reveal ? { from: clip!.revealStart!, to: clip!.revealStop } : { from: clip?.start ?? 0, to: clip?.stop ?? null };
+    if (v.media.restart || first || reveal) el.currentTime = seg.current.from;
     if (v.media.action === "play") {
+      if (seg.current.to !== null && el.currentTime >= seg.current.to - 0.05) el.currentTime = seg.current.from;
       el.muted = !soundOn;
       void el.play().catch(() => {
         el.muted = true;
         void el.play().catch(() => {});
       });
     } else if (v.media.action === "pause") el.pause();
-  }, [v.media, q.video, soundOn]);
+  }, [v.media, q.video, soundOn, v.volume, clip, segment]);
 
-  // stop media bij onthullen
+  // stop media bij onthullen (behalve als het onthuldeel van de video speelt)
   useEffect(() => {
-    if (["ANSWER_REVEAL", "ANSWER_DISTRIBUTION"].includes(v.phase)) {
+    if (["ANSWER_REVEAL", "ANSWER_DISTRIBUTION"].includes(v.phase) && segment !== "reveal") {
       videoRef.current?.pause();
       audioRef.current?.pause();
     }
-  }, [v.phase]);
+  }, [v.phase, segment]);
+
+  const onTime = (e: React.SyntheticEvent<HTMLMediaElement>) => {
+    const el = e.currentTarget;
+    const to = seg.current.to;
+    if (to !== null && el.currentTime >= to) {
+      el.pause();
+      el.currentTime = to;
+      onEnded();
+    }
+  };
 
   const onEnded = () => {
     setAudioPlaying(false);
@@ -467,15 +481,18 @@ function QuestionScreen({ v, now, em, soundOn }: { v: PublicView; now: number; e
         showDistribution={v.phase === "ANSWER_DISTRIBUTION"}
         buzzer={v.buzzer}
         eligibleNames={eligibleNames}
+        tool={v.tool}
+        challengeEntries={v.challengeEntries}
+        teamName={(id) => v.teams.find((t) => t.id === id)?.name ?? ""}
         mediaSlot={
           q.video ? (
-            <video ref={videoRef} src={q.video} playsInline preload="auto" onEnded={onEnded} className="max-h-full w-full rounded-[1.4em] bg-black object-contain shadow-2xl ring-1 ring-white/10" />
+            <video ref={videoRef} src={q.video + (clip ? `#t=${clip.start}` : "")} playsInline preload="auto" onEnded={onEnded} onTimeUpdate={onTime} className="max-h-full w-full bg-black object-contain shadow-2xl ring-1 ring-white/10" />
           ) : undefined
         }
       />
       {q.audio && (
         <>
-          <audio ref={audioRef} src={q.audio} preload="auto" onPlay={() => setAudioPlaying(true)} onPause={() => setAudioPlaying(false)} onEnded={onEnded} />
+          <audio ref={audioRef} src={q.audio} preload="auto" onPlay={() => setAudioPlaying(true)} onPause={() => setAudioPlaying(false)} onEnded={onEnded} onTimeUpdate={onTime} />
           <div className="absolute bottom-[1.6em] left-[3.2em] flex items-center gap-[0.6em] rounded-full bg-white/[0.07] px-[1em] py-[0.4em] text-[1.2em] ring-1 ring-white/10">
             <Music2 className="size-[1em] text-pink" />
             <span>{audioPlaying ? "Fragment speelt" : "Geluidsfragment"}</span>
@@ -510,7 +527,7 @@ function RoundEnd({ v, now }: { v: PublicView; now: number }) {
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="font-display text-[2.2em] font-bold" style={{ color: r?.color }}>
           {r?.tiebreak ? "Beslissingsvraag" : `Ronde ${r?.number}`}
         </motion.p>
-        <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="font-display text-[6em] font-extrabold leading-none">
+        <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="title-xl text-[8em]">
           Einde ronde
         </motion.h1>
         {left !== null && (
@@ -538,8 +555,8 @@ function SecretBoard() {
     <div className="grid size-full place-items-center text-center">
       <div>
         <Crown className="mx-auto size-[6em] text-gold" />
-        <h1 className="font-display mt-[0.4em] text-[5em] font-extrabold">De stand blijft geheim</h1>
-        <p className="mt-[0.4em] text-[1.8em] text-white/65">Pas bij de finale weten we wie er wint…</p>
+        <h1 className="title-xl mt-[0.3em] text-[7em]">De stand blijft geheim</h1>
+        <p className="mt-[0.4em] text-[1.8em] text-white/65">Na de laatste ronde onthullen we wie er wint.</p>
       </div>
     </div>
   );
@@ -547,38 +564,9 @@ function SecretBoard() {
 
 /* ---------------- pauze ---------------- */
 
-function Break({ v, now }: { v: PublicView; now: number }) {
-  const b = v.breakInfo;
-  const left = b?.endsAt ? Math.max(0, b.endsAt - now) : null;
-  const mm = left !== null ? Math.floor(left / 60000) : 0;
-  const ss = left !== null ? Math.floor((left % 60000) / 1000) : 0;
-  return (
-    <div className="grid size-full grid-cols-[1fr_auto] items-center gap-[4em] px-[6em]">
-      <div>
-        <Coffee className="size-[4em] text-cyan" />
-        <h1 className="font-display mt-[0.3em] text-[7em] font-extrabold leading-none">Pauze</h1>
-        <p className="mt-[0.5em] max-w-[24em] text-balance text-[2.2em] text-white/75">{b?.message}</p>
-        {left !== null && (
-          <p className="font-display tabular mt-[0.4em] text-[9em] font-black leading-none" style={{ color: left < 60000 ? "#FFD344" : "#fff" }}>
-            {mm}:{String(ss).padStart(2, "0")}
-          </p>
-        )}
-        {left === 0 && <p className="text-[2em] text-gold">We gaan zo weer beginnen!</p>}
-      </div>
-      {b?.showQr && (
-        <div className="flex flex-col items-center gap-[1em]">
-          <QrCode text={v.joinUrl} size="15em" />
-          <p className="text-[1.3em] text-white/70">Nog niet aangemeld? Scan en doe mee.</p>
-          <CodeDisplay code={v.code} className="text-[3em]" />
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ---------------- rad van fortuin ---------------- */
 
-const WHEEL_COLORS = ["#7847FF", "#20DBFF", "#FF4081", "#FFD344", "#2EE59D", "#FF8A3D", "#3F7BFF", "#C05CFF"];
+const WHEEL_COLORS = ["#E60026", "#F7F5F0", "#FF3D5A", "#F5C542", "#2BD16B", "#FF7A1A", "#2457E6", "#8C8C8C"];
 
 function Wheel({ v }: { v: PublicView }) {
   const w = v.wheel;
@@ -600,14 +588,14 @@ function Wheel({ v }: { v: PublicView }) {
             const large = seg > 180 ? 1 : 0;
             return (
               <g key={i}>
-                <path d={`M0,0 L${96 * Math.cos(a0)},${96 * Math.sin(a0)} A96,96 0 ${large} 1 ${96 * Math.cos(a1)},${96 * Math.sin(a1)} Z`} fill={WHEEL_COLORS[i % WHEEL_COLORS.length]} stroke="#090B24" strokeWidth={1.2} />
+                <path d={`M0,0 L${96 * Math.cos(a0)},${96 * Math.sin(a0)} A96,96 0 ${large} 1 ${96 * Math.cos(a1)},${96 * Math.sin(a1)} Z`} fill={WHEEL_COLORS[i % WHEEL_COLORS.length]} stroke="#111111" strokeWidth={1.2} />
                 <text x={58 * Math.cos(am)} y={58 * Math.sin(am)} fill="#fff" fontSize={n > 8 ? 7 : 9} fontWeight={700} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${i * seg + seg / 2}, ${58 * Math.cos(am)}, ${58 * Math.sin(am)})`}>
                   {it.length > 14 ? it.slice(0, 13) + "…" : it}
                 </text>
               </g>
             );
           })}
-          <circle r={14} fill="#090B24" stroke="#fff" strokeWidth={2} />
+          <circle r={14} fill="#111111" stroke="#fff" strokeWidth={2} />
         </motion.svg>
       </div>
       <div>
@@ -626,20 +614,6 @@ function Wheel({ v }: { v: PublicView }) {
 }
 
 /* ---------------- finale ---------------- */
-
-function FinalIntro() {
-  return (
-    <div className="relative grid size-full place-items-center overflow-hidden text-center">
-      {[-24, 0, 24].map((r, i) => (
-        <motion.div key={i} className="absolute left-1/2 top-[-10%] h-[130%] w-[18em] origin-top" style={{ background: "linear-gradient(180deg, rgba(255,211,68,.35), transparent 75%)", filter: "blur(6px)" }} initial={{ rotate: r * 2, opacity: 0, x: "-50%" }} animate={{ rotate: [r * 2, r, r * 1.5], opacity: 1, x: "-50%" }} transition={{ duration: 3, delay: i * 0.2, ease: "easeOut" }} />
-      ))}
-      <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, duration: 1.2, ease: [0.16, 1, 0.3, 1] }} className="relative">
-        <p className="text-[2em] font-semibold text-gold">Het moment van de waarheid</p>
-        <h1 className="font-display gold-text mt-[0.1em] text-[9em] font-black leading-none">De einduitslag</h1>
-      </motion.div>
-    </div>
-  );
-}
 
 function Finished({ v }: { v: PublicView }) {
   const rows = v.leaderboard ?? [];
@@ -713,7 +687,7 @@ function Overlays({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
       <AnimatePresence>
         {v.highlight && (
           <motion.div initial={{ opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -2 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: "spring", stiffness: 220, damping: 16 }} className="absolute inset-0 grid place-items-center bg-ink/60 backdrop-blur-sm">
-            <div className="max-w-[60em] rounded-[1.6em] bg-gold px-[2.4em] py-[1.6em] text-center text-ink shadow-[0_40px_120px_-30px_#FFD344]">
+            <div className="max-w-[60em] rounded-[1.6em] bg-gold px-[2.4em] py-[1.6em] text-center text-ink shadow-[0_40px_120px_-30px_#F5C542]">
               <p className="text-[1.5em] font-semibold opacity-75">{v.highlight.teamName} antwoordde:</p>
               <p className="font-display mt-[0.2em] text-balance text-[4.4em] font-extrabold leading-tight [overflow-wrap:anywhere]">“{v.highlight.text}”</p>
             </div>
@@ -722,7 +696,7 @@ function Overlays({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
       </AnimatePresence>
       <AnimatePresence>
         {v.streaks.length > 0 && (
-          <motion.div key={v.streaks.map((s) => s.teamId).join()} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 1.2 }} className="absolute bottom-[2em] right-[2em] flex items-center gap-[0.6em] rounded-[1em] bg-gradient-to-r from-pink to-[#ff8a3d] px-[1.2em] py-[0.6em] shadow-[0_20px_50px_-20px_#FF4081]">
+          <motion.div key={v.streaks.map((s) => s.teamId).join()} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 1.2 }} className="absolute bottom-[2em] right-[2em] flex items-center gap-[0.6em] rounded-[1em] bg-gradient-to-r from-pink to-[#FF7A1A] px-[1.2em] py-[0.6em] shadow-[0_20px_50px_-20px_#FF3D5A]">
             <Flame className="size-[2em]" />
             <div>
               <p className="font-display text-[1.6em] font-extrabold leading-tight">{v.streaks.map((s) => s.name).join(", ")}</p>

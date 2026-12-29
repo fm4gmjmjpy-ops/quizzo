@@ -49,7 +49,7 @@ function LoginInner() {
         <div className="mb-8 flex justify-center">
           <Logo size="lg" />
         </div>
-        <form onSubmit={submit} className="rounded-[28px] bg-[#121539]/90 p-6 ring-1 ring-white/10 backdrop-blur-md sm:p-8">
+        <form onSubmit={submit} className="rounded-[28px] bg-[#1B1B1B]/90 p-6 ring-1 ring-white/10 backdrop-blur-md sm:p-8">
           <h1 className="font-display text-2xl font-bold">{mode === "login" ? "Inloggen als quizmaster" : "Quizmasteraccount maken"}</h1>
           <p className="mb-6 mt-1 text-sm text-white/60">
             {mode === "login" ? "Beheer je quizzen en start een live spel." : reg?.needsCode ? "Je hebt een registratiecode nodig van de beheerder." : "Het eerste account op deze server. Je krijgt meteen een voorbeeldquiz."}

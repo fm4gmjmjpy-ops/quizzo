@@ -16,7 +16,7 @@ export function audioContext() {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.55;
+    master.gain.value = volume;
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp).connect(ctx.destination);
   }
@@ -34,6 +34,13 @@ export async function unlockAudio() {
   s.connect(c.destination);
   s.start(0);
   return c.state === "running";
+}
+
+let volume = 0.55;
+/** Centrale geluidssterkte (0-100) */
+export function setVolume(v: number) {
+  volume = Math.max(0, Math.min(1, v / 100)) * 0.8;
+  if (master) master.gain.value = volume;
 }
 
 export function audioUnlocked() {

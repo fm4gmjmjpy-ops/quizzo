@@ -48,7 +48,7 @@ export function CodeEntry({ autoFocus, className }: { autoFocus?: boolean; class
         disabled={busy}
         className={cn(
           "mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-lg font-bold transition-all active:scale-[0.98]",
-          valid ? "bg-cyan text-ink shadow-[0_12px_40px_-12px_#20DBFF]" : "bg-white/10 text-white/50",
+          valid ? "bg-cyan text-ink shadow-[0_12px_40px_-12px_#F7F5F0]" : "bg-white/10 text-white/50",
         )}
       >
         Meespelen <ArrowRight className="size-5" />

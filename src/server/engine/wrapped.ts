@@ -6,7 +6,7 @@ import type { GameEngine } from "./engine";
 
 export { WRAPPED_KEYS };
 
-const SERIES_COLORS = ["#FFD344", "#20DBFF", "#FF4081", "#7847FF", "#2EE59D", "#FF8A3D", "#B892FF", "#7CF3FF", "#FF9EC0", "#FFE58A"];
+const SERIES_COLORS = ["#F5C542", "#F7F5F0", "#FF3D5A", "#E60026", "#2BD16B", "#FF7A1A", "#B892FF", "#7CF3FF", "#FF9EC0", "#FFE58A"];
 
 export function computeWrapped(e: GameEngine): WrappedData {
   const st = e.state;

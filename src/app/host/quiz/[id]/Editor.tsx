@@ -284,6 +284,9 @@ export default function Editor({ initial }: { initial: Quiz }) {
       }
       actions={
         <>
+          <a href={`/host/quiz/${quiz.id}/voorbereiding`} className="inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold ring-1 ring-line hover:bg-panel-2">
+            <ListChecks className="size-4" /> Voorbereiding
+          </a>
           <Button size="sm" variant="ghost" className="hidden md:inline-flex" onClick={() => startSession(true)} icon={<FlaskConical className="size-4" />} disabled={starting || !totalQuestions}>
             Testen
           </Button>

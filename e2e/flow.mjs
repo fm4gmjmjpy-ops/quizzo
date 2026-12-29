@@ -125,7 +125,7 @@ await step("Presentatiescherm opent (en weigert een verkeerde sleutel)", async (
 await step("Spelers doen mee; dubbele teamnaam wordt geweigerd", async () => {
   for (const name of ["De Slimmeriken", "Quizkoningen", "Team Laat"]) players.push(await joinPlayer(session.code, name));
   const dup = await connect();
-  const r = await ack(dup, "player:join", { code: session.code, name: "de slimmeriken ", avatar: "cat" });
+  const r = await ack(dup, "player:join", { code: session.code, name: "de slimmeriken ", avatar: "fatbike" });
   assert.equal(r.ok, false);
   assert.match(r.error, /naam/i);
   dup.close();

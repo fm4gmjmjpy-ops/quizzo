@@ -17,7 +17,7 @@ import {
   type RevealInfo,
   type PlayerResult,
 } from "@/shared/game";
-import { displayAnswerOf, effectiveTime, normalizeQuestion, REACTIONS, type Question } from "@/shared/quiz";
+import { AVATARS, QuestionSchema, displayAnswerOf, effectiveTime, normalizeQuestion, REACTIONS, type Question } from "@/shared/quiz";
 import { normalizeText, parseNumber } from "@/shared/normalize";
 import {
   autoJudge,
@@ -414,6 +414,7 @@ export class GameEngine {
       questionCount: r.questions.length,
       mystery: r.mystery,
       tiebreak: !!r.tiebreak,
+      theme: r.theme ?? "auto",
     };
   }
 
@@ -452,7 +453,46 @@ export class GameEngine {
       number: r.questions.indexOf(qn) + 1,
       total: r.questions.length,
       attempt: this.attemptOf(qn.id),
+      format: qn.format ?? "standard",
+      clip: qn.clip ?? null,
+      review: qn.review ?? null,
+      revealStyle: qn.revealStyle ?? "none",
+      challenge: qn.challenge ?? null,
+      penalty: qn.penalty ?? 0,
+      globalNumber: this.globalNumber(qn.id),
     };
+  }
+
+  private globalNumber(qid: string) {
+    let n = 0;
+    for (const r of this.snapshot.rounds) {
+      if (r.tiebreak) continue;
+      for (const x of r.questions) {
+        n++;
+        if (x.id === qid) return n;
+      }
+    }
+    return 0;
+  }
+
+  private challengeEntries(qn: Question) {
+    return this.currentAnswers(qn.id)
+      .filter((a) => this.teams.get(a.team_id) && !this.teams.get(a.team_id)!.removed)
+      .map((a) => {
+        const t = this.teams.get(a.team_id)!;
+        return { teamId: t.id, name: t.name, avatar: t.avatar, join: !!a.payload?.join };
+      })
+      .sort((a, b) => Number(b.join) - Number(a.join) || a.name.localeCompare(b.name, "nl"));
+  }
+
+  /** media-urls van de volgende vraag, zodat het scherm ze vooraf kan laden */
+  private preloadList(): string[] {
+    const { r, q: qi } = this.state.cursor;
+    const round = this.snapshot.rounds[r];
+    let next: Question | undefined = round?.questions[qi + 1];
+    if (!next) next = this.snapshot.rounds[r + 1]?.questions[0];
+    if (!next) return [];
+    return [next.image, next.video, next.audio, next.answerImage, ...next.options.map((o) => o.image)].filter(Boolean).map((m) => mediaUrl(m)!) as string[];
   }
 
   private revealInfo(qn: Question, r: SnapshotRound, forHost = false): RevealInfo {
@@ -505,6 +545,21 @@ export class GameEngine {
       invalidated: this.state.invalidated.includes(qn.id),
       closestTeams: closest,
       mapPins,
+      revealStyle: qn.revealStyle ?? "none",
+      revealExtra: qn.revealExtra ?? [],
+      estimates:
+        qn.type === "estimate"
+          ? answers
+              .map((a) => ({ teamId: a.team_id, name: this.teams.get(a.team_id)?.name ?? "", value: Number(a.payload?.value), closest: table[a.team_id]?.status === "correct" }))
+              .filter((x) => Number.isFinite(x.value))
+          : [],
+      challengeResults:
+        qn.type === "challenge"
+          ? this.challengeEntries(qn).map((e) => {
+              const st = table[e.teamId]?.status;
+              return { ...e, result: !e.join ? "skipped" : st === "correct" ? "passed" : st === "incorrect" ? "failed" : "pending" } as RevealInfo["challengeResults"][number];
+            })
+          : [],
     };
   }
 
@@ -606,6 +661,7 @@ export class GameEngine {
         photo: this.photoUrls.get(t.id) ?? null,
         online: (this.presence.get(t.id) ?? 0) > 0,
         joinedAt: t.created_at,
+        test: !!(t as any).is_test,
       })),
       reveal: revealedNow && qn && r ? this.revealInfo(qn, r) : null,
       leaderboard: showLb && !(hidden && st.phase !== "LEADERBOARD") ? (hidden ? null : this.leaderRows(true)) : null,
@@ -632,6 +688,11 @@ export class GameEngine {
       locked: st.locked,
       streaks: streakRows.map((s) => ({ ...s, name: this.teams.get(s.teamId)?.name ?? "" })),
       roundWinners,
+      tool: qn && st.tool?.questionId === qn.id ? st.tool : null,
+      challengeEntries: inQuestion && qn!.type === "challenge" ? this.challengeEntries(qn!) : [],
+      preload: this.preloadList(),
+      volume: this.state.av ? (this.state.av.muted ? 0 : this.state.av.volume) : this.settings.volume ?? 70,
+      motion: this.state.av?.motion ?? this.settings.motion ?? "full",
     };
   }
 
@@ -1290,6 +1351,10 @@ export class GameEngine {
     this.revealQuestionInternal(qn.id);
     this.go("ANSWER_REVEAL");
     this.state.revealStep = 0;
+    if (qn.video && qn.clip && qn.clip.revealStart !== null) {
+      this.state.media = { action: "play", seq: this.state.media.seq + 1, at: this.now(), target: "video", segment: "reveal", restart: true };
+    }
+    if (this.state.tool?.questionId === qn.id) this.state.tool.revealed = true;
     this.bump();
   }
 
@@ -1630,8 +1695,7 @@ export class GameEngine {
     if (!text.trim()) throw new CommandError("Vul de vraag in.");
     if (["QUESTION_ACTIVE", "QUESTION_PAUSED", "COUNTDOWN"].includes(this.state.phase)) throw new CommandError("Sluit eerst de huidige vraag.");
     this.pushState("Beslissingsvraag");
-    const qn = normalizeQuestion({
-      ...({} as any),
+    const qn = normalizeQuestion(QuestionSchema.parse({
       id: "tb" + crypto.randomBytes(5).toString("hex"),
       type: "estimate",
       text: text.trim(),
@@ -1659,15 +1723,16 @@ export class GameEngine {
       hintIntervalSeconds: 8,
       mapImage: null,
       solution: { correct: [], accepted: [], value, tolerance: 0, order: [], pairs: {}, point: null, displayAnswer: "" },
-    });
+    }));
     const count = this.snapshot.rounds.filter((r) => r.tiebreak).length + 1;
     const round: SnapshotRound = {
       id: "tbr" + crypto.randomBytes(5).toString("hex"),
       title: count > 1 ? `Beslissingsvraag ${count}` : "Beslissingsvraag",
       description: "Alleen de teams die gelijk staan spelen mee. Wie het dichtst bij zit, wint.",
       image: null,
-      color: "#FFD344",
+      color: "#F5C542",
       time: { mode: "custom", seconds: 30 },
+      theme: "auto",
       mystery: false,
       submitSeconds: 0,
       questions: [qn],
@@ -1687,13 +1752,212 @@ export class GameEngine {
 
   /* ---- media ---- */
 
-  media(action: "play" | "pause" | "restart") {
+  media(action: "play" | "pause" | "restart", segment?: "question" | "reveal") {
     const qn = this.question;
     if (!qn || !(qn.audio || qn.video)) throw new CommandError("Deze vraag heeft geen audio of video.");
     const target = qn.video ? "video" : "audio";
-    this.state.media = { action: action === "pause" ? "pause" : "play", seq: this.state.media.seq + 1, at: this.now(), target };
-    if (action === "restart") (this.state.media as any).restart = true;
+    const seg = segment ?? this.state.media.segment ?? "question";
+    this.state.media = { action: action === "pause" ? "pause" : "play", seq: this.state.media.seq + 1, at: this.now(), target, segment: seg, restart: action === "restart" };
     this.bump();
+  }
+
+  /** Ga terug naar de vorige vraag (antwoorden en beoordelingen blijven bewaard) */
+  setAv(p: { volume?: number; muted?: boolean; motion?: string }) {
+    const cur = this.state.av ?? { volume: this.settings.volume ?? 70, muted: false, motion: this.settings.motion ?? "full" };
+    if (p.volume !== undefined && Number.isFinite(p.volume)) cur.volume = Math.max(0, Math.min(100, Math.round(p.volume)));
+    if (p.muted !== undefined) cur.muted = !!p.muted;
+    if (p.motion === "full" || p.motion === "reduced" || p.motion === "off") cur.motion = p.motion;
+    this.state.av = cur;
+    this.bump();
+  }
+
+  prevQuestion() {
+    let { r: ri, q: qi } = this.state.cursor;
+    let target = qi - 1;
+    while (ri >= 0 && target < 0) {
+      ri--;
+      if (ri < 0) break;
+      target = this.snapshot.rounds[ri].questions.length - 1;
+    }
+    if (ri < 0 || target < 0) throw new CommandError("Er is geen vorige vraag.");
+    this.showQuestion(ri, target);
+  }
+
+  /* ---- challenge-hulpmiddelen ---- */
+
+  tool(op: string, arg: { index?: number; value?: number | boolean | null; teamId?: string | null }) {
+    const qn = this.question;
+    if (!qn || qn.type !== "challenge") throw new CommandError("Dit hulpmiddel hoort bij een challenge.");
+    const c = qn.challenge;
+    const size = c?.tool === "attempts" ? c.count || 3 : c?.tool === "judges" ? c.count || 5 : 0;
+    const fresh = (teamId: string | null): NonNullable<GameState["tool"]> => ({ questionId: qn.id, teamId, startedAt: null, elapsedMs: null, marks: Array(size).fill(null), count: 0, value: null, revealed: false, seq: (this.state.tool?.seq ?? 0) + 1 });
+    let t = this.state.tool?.questionId === qn.id ? this.state.tool : fresh(null);
+    const now = this.now();
+    switch (op) {
+      case "reset":
+        t = fresh(arg.teamId === undefined ? t.teamId : arg.teamId ?? null);
+        break;
+      case "team":
+        t = fresh(arg.teamId ?? null);
+        break;
+      case "start":
+        t.startedAt = now;
+        t.elapsedMs = null;
+        t.revealed = false;
+        break;
+      case "stop":
+        if (t.startedAt === null) throw new CommandError("De stopwatch loopt niet.");
+        t.elapsedMs = now - t.startedAt;
+        t.startedAt = null;
+        break;
+      case "mark": {
+        const i = Number(arg.index);
+        if (!Number.isInteger(i) || i < 0 || i >= t.marks.length) throw new CommandError("Ongeldige proef.");
+        t.marks[i] = arg.value === null ? null : !!arg.value;
+        break;
+      }
+      case "inc":
+        t.count = Math.min(999, t.count + 1);
+        break;
+      case "dec":
+        t.count = Math.max(0, t.count - 1);
+        break;
+      case "set": {
+        const v = arg.value === null ? null : Number(arg.value);
+        if (v !== null && !Number.isFinite(v)) throw new CommandError("Vul een geldig getal in.");
+        if (c?.tool === "counter") t.count = Math.max(0, Math.round(v ?? 0));
+        else t.value = v === null ? null : Math.round(v * 10) / 10;
+        break;
+      }
+      case "reveal":
+        t.revealed = true;
+        break;
+      case "hide":
+        t.revealed = false;
+        break;
+      default:
+        throw new CommandError("Onbekende actie voor het hulpmiddel.");
+    }
+    t.seq++;
+    this.state.tool = t;
+    this.bump();
+  }
+
+  /** Beoordeel een challenge: geslaagd (+punten), mislukt (−straf) of overgeslagen (0). Een nieuw oordeel vervangt het oude. */
+  async challengeJudge(teamId: string, result: "passed" | "failed" | "skipped" | "reset") {
+    const qn = this.question;
+    if (!qn || qn.type !== "challenge") throw new CommandError("Er is geen challenge actief.");
+    const t = this.teams.get(teamId);
+    if (!t || t.removed) throw new CommandError("Team niet gevonden.");
+    const join = result !== "skipped";
+    const manual = result === "passed" ? "correct" : result === "failed" ? "incorrect" : null;
+    const mscore = result === "passed" ? 1 : result === "failed" ? 0 : null;
+    let a = this.currentAnswers(qn.id).find((x) => x.team_id === teamId);
+    const payload = { join: result === "reset" ? !!a?.payload?.join : join };
+    const auto = autoJudge(qn, payload);
+    if (a) {
+      this.undo.push({ kind: "judge", label: "Challenge-oordeel", items: [{ id: a.id, manual_result: a.manual_result, manual_score: a.manual_score }] });
+      if (this.undo.length > UNDO_LIMIT) this.undo.shift();
+      await q(`UPDATE answers SET payload = $2, auto_result = $3, auto_score = $4, manual_result = $5, manual_score = $6 WHERE id = $1`, [a.id, JSON.stringify(payload), auto.result, auto.score, manual, mscore]);
+      Object.assign(a, { payload, auto_result: auto.result, auto_score: auto.score, manual_result: manual, manual_score: mscore });
+    } else {
+      const id = crypto.randomUUID();
+      const attemptN = this.attemptOf(qn.id);
+      await q(
+        `INSERT INTO answers(id, session_id, team_id, question_id, attempt, payload, submitted_at, auto_result, auto_score, manual_result, manual_score)
+         VALUES ($1,$2,$3,$4,$5,$6,now(),$7,$8,$9,$10) ON CONFLICT (session_id, team_id, question_id, attempt) DO NOTHING`,
+        [id, this.id, teamId, qn.id, attemptN, JSON.stringify(payload), auto.result, auto.score, manual, mscore],
+      );
+      a = { id, team_id: teamId, question_id: qn.id, attempt: attemptN, payload, submitted_at: this.now(), response_ms: null, auto_result: auto.result, auto_score: auto.score, manual_result: manual, manual_score: mscore, funny: false };
+      this.answers.push(a);
+    }
+    void q(`INSERT INTO judgements(answer_id, session_id, prev_result, new_result, new_score) VALUES ($1,$2,$3,$4,$5)`, [a.id, this.id, "challenge", manual ?? (join ? "auto" : "skipped"), mscore]).catch(() => {});
+    this.touchData();
+    this.bump();
+  }
+
+  /* ---- testmodus ---- */
+
+  async addTestTeams(n: number) {
+    const count = Math.max(1, Math.min(50, Math.floor(n) || 8));
+    const names = ["Lichtstad Lampjes", "Strijp-S Strijders", "Team Frikandelbroodje", "De Fatbikers", "Huize Hooiberg", "Glow Getters", "Stratumseind Sprinters", "De Lichttorens", "Kwis Kwasten", "Team Worstenbroodje", "PSV-fans", "De Confettikanonnen"];
+    const avatars = AVATARS;
+    let made = 0;
+    for (let i = 0; made < count && i < 200; i++) {
+      const base = names[i % names.length];
+      const name = i < names.length ? `${base} (test)` : `${base} ${Math.floor(i / names.length) + 1} (test)`;
+      if (this.nameTaken(name)) continue;
+      const id = crypto.randomUUID();
+      const token = crypto.randomBytes(24).toString("base64url");
+      const recovery = makeRecoveryCode();
+      const avatar = avatars[(i * 7) % avatars.length];
+      await q(`INSERT INTO teams(id, session_id, name, avatar, token_hash, recovery_code, is_test) VALUES ($1,$2,$3,$4,$5,$6,true)`, [id, this.id, name, avatar, hashToken(token), recovery]);
+      this.teams.set(id, { id, name, avatar, joker_round_id: null, removed: false, created_at: this.now(), photo_media_id: null, recovery_code: recovery, token_hash: hashToken(token), is_test: true } as any);
+      this.photoUrls.set(id, null);
+      made++;
+    }
+    this.touchData();
+    this.bump();
+    return { added: made };
+  }
+
+  async fakeAnswers() {
+    const qn = this.question;
+    if (!qn || this.state.phase !== "QUESTION_ACTIVE") throw new CommandError("Start eerst de timer van een vraag.");
+    if (qn.type === "buzzer") throw new CommandError("Bij een buzzervraag kun je geen nepantwoorden insturen.");
+    const tests = this.activeTeams().filter((t) => (t as any).is_test && this.eligibleTeamIds().includes(t.id));
+    if (!tests.length) throw new CommandError("Voeg eerst testteams toe.");
+    const answered = new Set(this.currentAnswers(qn.id).map((a) => a.team_id));
+    let n = 0;
+    for (const t of tests) {
+      if (answered.has(t.id)) continue;
+      await this.submitAnswer(t.id, qn.id, this.attemptOf(qn.id), fakePayload(qn)).then(() => n++, () => {});
+    }
+    return { added: n };
+  }
+
+  async clearTestData() {
+    const ids = [...this.teams.values()].filter((t) => (t as any).is_test).map((t) => t.id);
+    if (!ids.length) return { removed: 0 };
+    await q(`DELETE FROM answers WHERE team_id = ANY($1::uuid[])`, [ids]);
+    await q(`DELETE FROM score_adjustments WHERE team_id = ANY($1::uuid[])`, [ids]).catch(() => {});
+    await q(`DELETE FROM participants WHERE team_id = ANY($1::uuid[])`, [ids]).catch(() => {});
+    await q(`DELETE FROM teams WHERE id = ANY($1::uuid[])`, [ids]);
+    for (const id of ids) {
+      this.teams.delete(id);
+      this.photoUrls.delete(id);
+    }
+    this.answers = this.answers.filter((a) => !ids.includes(a.team_id));
+    this.adjustments = this.adjustments.filter((a) => !ids.includes(a.team_id));
+    this.touchData();
+    this.bump();
+    return { removed: ids.length };
+  }
+
+  /** Quizmaster voegt zelf een team toe; het team kan inloggen met de herstelcode */
+  async addTeam(name: string, avatar: string) {
+    const clean = cleanTeamName(name);
+    if (!clean) throw new CommandError("Vul een teamnaam in.");
+    if (this.nameTaken(clean)) throw new CommandError("Deze teamnaam is al in gebruik.");
+    const id = crypto.randomUUID();
+    const token = crypto.randomBytes(24).toString("base64url");
+    const recovery = makeRecoveryCode();
+    const av = (AVATARS as readonly string[]).includes(avatar) ? avatar : AVATARS[0];
+    await q(`INSERT INTO teams(id, session_id, name, avatar, token_hash, recovery_code) VALUES ($1,$2,$3,$4,$5,$6)`, [id, this.id, clean, av, hashToken(token), recovery]);
+    this.teams.set(id, { id, name: clean, avatar: av, joker_round_id: null, removed: false, created_at: this.now(), photo_media_id: null, recovery_code: recovery, token_hash: hashToken(token) });
+    this.photoUrls.set(id, null);
+    this.touchData();
+    this.io?.to(`s:${this.id}:display`).emit("fx", { type: "join", name: clean, avatar: av });
+    this.bump();
+    return { teamId: id, recoveryCode: recovery };
+  }
+
+  async blockTeam(teamId: string) {
+    const t = this.teams.get(teamId);
+    if (!t) throw new CommandError("Team niet gevonden.");
+    const n = t.name.trim().toLocaleLowerCase("nl");
+    if (!this.state.blockedNames.includes(n)) this.state.blockedNames.push(n);
+    await this.removeTeam(teamId);
   }
 
   mediaEnded(questionId: string) {
@@ -1751,6 +2015,8 @@ export class GameEngine {
     if (this.nameTaken(t.name, teamId)) throw new CommandError("Er is inmiddels een ander team met deze naam.");
     await q(`UPDATE teams SET removed = false WHERE id = $1`, [teamId]);
     t.removed = false;
+    const bn = t.name.trim().toLocaleLowerCase("nl");
+    this.state.blockedNames = (this.state.blockedNames ?? []).filter((x) => x !== bn);
     this.touchData();
     this.bump();
   }
@@ -1923,6 +2189,7 @@ export class GameEngine {
     const clean = cleanTeamName(name);
     if (!clean) throw new CommandError("Vul een teamnaam in.");
     if (this.nameTaken(clean)) throw new CommandError("Deze naam is al gekozen door een ander team. Kies een andere naam.");
+    if ((this.state.blockedNames ?? []).includes(clean.trim().toLocaleLowerCase("nl"))) throw new CommandError("Deze teamnaam is geblokkeerd door de quizmaster.");
     const id = crypto.randomUUID();
     const token = crypto.randomBytes(24).toString("base64url");
     const recovery = makeRecoveryCode();
@@ -2164,6 +2431,38 @@ function makeRecoveryCode() {
   return s.slice(0, 3) + "-" + s.slice(3);
 }
 
+/** Willekeurig maar geldig antwoord voor testteams */
+function fakePayload(qn: Question): any {
+  const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
+  switch (qn.type) {
+    case "mc":
+    case "truefalse":
+    case "higherlower":
+      return { choice: [pick(qn.options).id] };
+    case "open":
+      return { text: Math.random() < 0.5 && qn.solution.accepted[0] ? qn.solution.accepted[0] : pick(["Geen idee", "Eindhoven", "Philips", "Frikandel", "Lichttoren"]) };
+    case "number":
+    case "estimate": {
+      const v = qn.solution.value ?? 100;
+      return { value: Math.max(0, Math.round(v * (0.3 + Math.random() * 1.6))) };
+    }
+    case "order":
+      return { order: seededShuffle(qn.items, String(Math.random())).map((i) => i.id) };
+    case "list":
+      return { items: Array.from({ length: qn.listCount }, (_, i) => (qn.solution.accepted[i] ?? "").split("|")[0] || "?") };
+    case "match": {
+      const right = seededShuffle(qn.rightItems, String(Math.random()));
+      return { pairs: Object.fromEntries(qn.items.map((l, i) => [l.id, right[i]?.id ?? right[0]?.id])) };
+    }
+    case "map":
+      return { x: Math.random() * 100, y: Math.random() * 100 };
+    case "challenge":
+      return { join: Math.random() < 0.7 };
+    default:
+      return {};
+  }
+}
+
 function validatePayload(qn: Question, raw: unknown): any {
   const fail = () => {
     throw new CommandError("Ongeldig antwoord.");
@@ -2215,6 +2514,10 @@ function validatePayload(qn: Question, raw: unknown): any {
       }
       case "buzzer":
         return fail();
+      case "challenge": {
+        const p = z.object({ join: z.boolean() }).parse(raw);
+        return { join: p.join };
+      }
     }
   } catch (e) {
     if (e instanceof CommandError) throw e;

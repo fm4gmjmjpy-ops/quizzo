@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CircleDot, ImageOff, KeyRound, MinusCircle, Pencil, Play, RotateCcw, Scale, Star, Trash2, UserX } from "lucide-react";
+import { Ban, Check, CircleDot, FlaskConical, ImageOff, KeyRound, MinusCircle, Pencil, Play, RotateCcw, Scale, Star, Trash2, UserPlus, UserX } from "lucide-react";
 import { TeamAvatar } from "@/components/stage";
 import { Badge, Button, Field, Input, Modal, Panel, Segmented, cn, useConfirm } from "@/components/ui";
 import { QUESTION_TYPE_LABELS } from "@/shared/quiz";
@@ -41,6 +41,8 @@ function TeamsTab() {
   const confirm = useConfirm();
   const [rename, setRename] = useState<{ id: string; name: string } | null>(null);
   const [showCodes, setShowCodes] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ name: string; code: string } | null>(null);
   const h = v.host;
   const jokerRound = (id: string | null) => (id ? v.rounds.find((r) => r.id === id)?.title : null);
   return (
@@ -48,6 +50,7 @@ function TeamsTab() {
       title={`${h.teams.filter((t) => t.online).length} van ${h.teams.length} online`}
       actions={
         <>
+          <Button size="sm" variant="ghost" onClick={() => setAdding("")} title="Team toevoegen" aria-label="Team toevoegen" icon={<UserPlus className="size-4" />} />
           <Button size="sm" variant="ghost" onClick={() => setShowCodes(!showCodes)} title="Herstelcodes tonen" icon={<KeyRound className="size-4" />} />
           <Button size="sm" variant={v.locked ? "danger" : "secondary"} onClick={() => send({ type: "lock", locked: !v.locked })}>
             {v.locked ? "Gesloten" : "Open"}
@@ -96,6 +99,17 @@ function TeamsTab() {
                 >
                   <UserX className="size-3.5" />
                 </button>
+                <button
+                  className="grid size-8 place-items-center rounded-lg text-muted hover:bg-bad/15 hover:text-bad"
+                  onClick={async () => {
+                    if (await confirm({ title: `${t.name} blokkeren?`, message: "Het team wordt verwijderd en deze naam kan niet opnieuw meedoen. Terugzetten heft de blokkade op.", confirmLabel: "Blokkeren", danger: true }))
+                      void send({ type: "blockTeam", teamId: t.id });
+                  }}
+                  aria-label={`${t.name} blokkeren`}
+                  title="Blokkeren"
+                >
+                  <Ban className="size-3.5" />
+                </button>
               </div>
             </li>
           ))}
@@ -130,6 +144,35 @@ function TeamsTab() {
         }
       >
         <Input autoFocus value={rename?.name ?? ""} maxLength={30} onChange={(e) => rename && setRename({ ...rename, name: e.target.value })} />
+      </Modal>
+      <Modal
+        open={adding !== null}
+        onClose={() => setAdding(null)}
+        title="Team toevoegen"
+        footer={
+          <Button
+            variant="primary"
+            disabled={!adding?.trim()}
+            onClick={async () => {
+              const r = await send({ type: "addTeam", name: adding ?? "", avatar: "lichttoren" });
+              if (r) {
+                setAdded({ name: adding ?? "", code: r.recoveryCode ?? "" });
+                setAdding(null);
+              }
+            }}
+          >
+            Toevoegen
+          </Button>
+        }
+      >
+        <Field label="Teamnaam" hint="Voor een team zonder telefoon. Met de herstelcode kan het team later alsnog inloggen.">
+          <Input autoFocus value={adding ?? ""} maxLength={30} onChange={(e) => setAdding(e.target.value)} />
+        </Field>
+      </Modal>
+      <Modal open={!!added} onClose={() => setAdded(null)} title="Team toegevoegd" footer={<Button onClick={() => setAdded(null)}>Sluiten</Button>}>
+        <p>
+          <b>{added?.name}</b> doet mee. Herstelcode: <span className="font-mono text-lg">{added?.code || "zie lijst"}</span>
+        </p>
       </Modal>
     </Panel>
   );
@@ -341,6 +384,26 @@ function MoreTab() {
           </ul>
         </Panel>
       )}
+      <Panel title="Testmodus">
+        <div className="space-y-2 p-4">
+          <p className="text-xs text-muted">Testteams zijn gemarkeerd met ‘(test)’. Verwijder ze voor de echte quiz begint.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => send({ type: "addTestTeams", count: 8 })} icon={<FlaskConical className="size-4" />}>
+              8 testteams
+            </Button>
+            <Button size="sm" onClick={() => send({ type: "fakeAnswers" })} disabled={!["QUESTION_ACTIVE", "QUESTION_PAUSED"].includes(v.phase)}>
+              Nepantwoorden insturen
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => send({ type: "clearTest" }, { confirm: { title: "Testgegevens verwijderen?", message: "Alle testteams en hun antwoorden worden definitief verwijderd.", confirmLabel: "Verwijderen", danger: true } })}
+            >
+              Testgegevens wissen
+            </Button>
+          </div>
+        </div>
+      </Panel>
       <Panel title="Quiz">
         <div className="space-y-2 p-4">
           <a href={`/host/results/${h.sessionId}`} className="flex h-10 items-center justify-center rounded-xl text-sm font-semibold ring-1 ring-line hover:bg-panel-2">
@@ -367,9 +430,10 @@ function MoreTab() {
 
 function TiebreakModal({ open, onClose, defaultTeams }: { open: boolean; onClose: () => void; defaultTeams: string[] }) {
   const { v, send } = useLive();
-  const [text, setText] = useState("");
-  const [value, setValue] = useState("");
-  const [unit, setUnit] = useState("");
+  const preset = v.host.settings.tiebreakers?.[0];
+  const [text, setText] = useState(preset?.text ?? "");
+  const [value, setValue] = useState(preset ? String(preset.value) : "");
+  const [unit, setUnit] = useState(preset?.unit ?? "");
   const [teams, setTeams] = useState<string[]>(defaultTeams);
   return (
     <Modal

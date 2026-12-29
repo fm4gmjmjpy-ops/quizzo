@@ -41,6 +41,8 @@ export function AnswerInput(props: AnswerInputProps) {
       return <MatchInput {...props} />;
     case "map":
       return <MapInput {...props} />;
+    case "challenge":
+      return <ChallengeInput {...props} />;
     default:
       return null;
   }
@@ -53,11 +55,46 @@ function SubmitButton({ disabled, busy, label = "Insturen", done }: { disabled?:
       disabled={disabled || busy}
       className={cn(
         "flex h-14 w-full shrink-0 items-center justify-center gap-2 rounded-2xl text-lg font-bold transition-all active:scale-[0.98] disabled:opacity-40",
-        done ? "bg-white/10 text-white" : "bg-cyan text-ink shadow-[0_12px_36px_-14px_#20DBFF]",
+        done ? "bg-white/10 text-white" : "bg-cyan text-ink shadow-[0_12px_36px_-14px_#F7F5F0]",
       )}
     >
       {done ? <Check className="size-5" /> : <Send className="size-5" />} {busy ? "Versturen…" : label}
     </button>
+  );
+}
+
+/* ---------------- challenge: meedoen of overslaan ---------------- */
+
+function ChallengeInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const chosen: boolean | undefined = initial?.join;
+  const c = q.challenge;
+  const btn = (join: boolean) => {
+    const on = chosen === join;
+    return (
+      <motion.button
+        type="button"
+        disabled={disabled || busy}
+        whileTap={{ scale: 0.96 }}
+        onClick={() => onSubmit({ join })}
+        aria-pressed={on}
+        className={cn(
+          "flex min-h-[96px] flex-1 flex-col items-center justify-center rounded-3xl px-4 text-center font-display text-3xl font-black uppercase italic tracking-tight transition-[opacity,box-shadow]",
+          join ? "bg-[#E60026] text-white" : "bg-white/10 text-white ring-1 ring-white/25",
+          chosen !== undefined && !on && "opacity-40",
+          on && "ring-4 ring-white",
+        )}
+      >
+        {join ? "Wij doen mee" : "Wij slaan over"}
+        <span className="mt-1 font-sans text-sm font-semibold normal-case not-italic opacity-85">{join ? `+${q.points} bij geslaagd · −${q.penalty} bij mislukt` : "0 punten"}</span>
+      </motion.button>
+    );
+  };
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {c?.criteria && <p className="rounded-2xl bg-white/8 p-3 text-sm text-white/85">{c.criteria}</p>}
+      {btn(true)}
+      {btn(false)}
+    </div>
   );
 }
 

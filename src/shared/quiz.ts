@@ -16,6 +16,7 @@ export const QUESTION_TYPES = [
   "map",
   "higherlower",
   "buzzer",
+  "challenge",
 ] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
@@ -31,6 +32,7 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   map: "Aanwijzen op kaart",
   higherlower: "Hoger of lager",
   buzzer: "Buzzer",
+  challenge: "Fysieke challenge",
 };
 
 export const QUESTION_TYPE_HELP: Record<QuestionType, string> = {
@@ -45,6 +47,46 @@ export const QUESTION_TYPE_HELP: Record<QuestionType, string> = {
   map: "Spelers tikken een locatie aan op een kaart of afbeelding.",
   higherlower: "Is het antwoord hoger of lager dan de genoemde waarde?",
   buzzer: "Het eerste team dat drukt mag antwoorden. Jij beoordeelt mondeling.",
+  challenge: "Teams kiezen op hun telefoon ‘Wij doen mee’ of ‘Wij slaan over’. Jij beoordeelt: geslaagd, mislukt of overgeslagen.",
+};
+
+/** Hoe een vraag op het presentatiescherm wordt opgemaakt */
+export const QUESTION_FORMATS = ["standard", "image", "video", "review"] as const;
+export const QUESTION_FORMAT_LABELS: Record<(typeof QUESTION_FORMATS)[number], string> = {
+  standard: "Standaard",
+  image: "Grote afbeelding (beeldherkenning)",
+  video: "Videofragment (afmaken)",
+  review: "Reviewkaart",
+};
+
+/** Speciale onthulanimaties */
+export const REVEAL_STYLES = ["none", "timeline", "rgb", "price", "scale"] as const;
+export const REVEAL_STYLE_LABELS: Record<(typeof REVEAL_STYLES)[number], string> = {
+  none: "Standaard",
+  timeline: "Tijdlijn",
+  rgb: "Lichtmenging (RGB)",
+  price: "Prijs die optelt",
+  scale: "Schattingsschaal",
+};
+
+/** Hulpmiddelen voor fysieke challenges */
+export const CHALLENGE_TOOLS = ["none", "stopwatch", "judges", "counter", "attempts", "length"] as const;
+export type ChallengeTool = (typeof CHALLENGE_TOOLS)[number];
+export const CHALLENGE_TOOL_LABELS: Record<ChallengeTool, string> = {
+  none: "Geen hulpmiddel",
+  stopwatch: "Blinde stopwatch",
+  judges: "Jury (goed/fout per proef)",
+  counter: "Teller met lijst",
+  attempts: "Pogingen",
+  length: "Lengte meten",
+};
+
+export const VERIFICATION_STATUSES = ["verified", "check", "unverified"] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+export const VERIFICATION_LABELS: Record<VerificationStatus, string> = {
+  verified: "Geverifieerd",
+  check: "Controle vereist",
+  unverified: "Niet geverifieerd",
 };
 
 /* ------------------------------------------------------------------ */
@@ -95,6 +137,57 @@ export const QuestionSolution = z.object({
 });
 export type QuestionSolution = z.infer<typeof QuestionSolution>;
 
+export const ClipSchema = z.object({
+  start: z.number().min(0).max(36000).default(0),
+  stop: z.number().min(0).max(36000).nullable().default(null),
+  revealStart: z.number().min(0).max(36000).nullable().default(null),
+  revealStop: z.number().min(0).max(36000).nullable().default(null),
+  /** bronlink van de originele video (ter controle) */
+  sourceUrl: z.string().max(500).default(""),
+});
+export type Clip = z.infer<typeof ClipSchema>;
+
+export const ReviewSchema = z.object({
+  title: z.string().max(80).default("Recensie"),
+  stars: z.number().int().min(1).max(5).default(1),
+  author: z.string().max(60).default(""),
+  date: z.string().max(40).default(""),
+  text: z.string().max(800).default(""),
+  /** label onderaan de kaart */
+  disclaimer: z.string().max(120).default("Satirische, zelfgeschreven review"),
+});
+export type Review = z.infer<typeof ReviewSchema>;
+
+export const ChallengeSchema = z.object({
+  criteria: z.string().max(400).default(""),
+  materials: z.string().max(300).default(""),
+  tool: z.enum(CHALLENGE_TOOLS).default("none"),
+  /** stopwatch: doeltijd (s); judges: aantal proeven en minimum goed; length: doel in cm; attempts: aantal pogingen */
+  target: z.number().nullable().default(null),
+  min: z.number().nullable().default(null),
+  max: z.number().nullable().default(null),
+  count: z.number().int().min(1).max(20).default(5),
+  needed: z.number().int().min(0).max(20).default(4),
+  /** counter: lijst (bijv. landen), getoond na afloop */
+  list: z.array(z.string().max(60)).max(60).default([]),
+  unit: z.string().max(20).default(""),
+});
+export type Challenge = z.infer<typeof ChallengeSchema>;
+
+export const MetaSchema = z.object({
+  sourceUrl: z.string().max(500).default(""),
+  sourceNote: z.string().max(600).default(""),
+  verification: z.enum(VERIFICATION_STATUSES).default("unverified"),
+  /** welke media nodig is om de vraag te kunnen spelen */
+  needs: z.enum(["none", "image", "video", "image_optional"]).default("none"),
+  prompt: z.string().max(3000).default(""),
+  searchTerm: z.string().max(200).default(""),
+  mediaNote: z.string().max(400).default(""),
+  /** uitgeschakelde vragen worden overgeslagen bij het starten van een sessie */
+  disabled: z.boolean().default(false),
+});
+export type QuestionMeta = z.infer<typeof MetaSchema>;
+
 export const QuestionSchema = z.object({
   id,
   type: z.enum(QUESTION_TYPES),
@@ -128,6 +221,20 @@ export const QuestionSchema = z.object({
   hints: z.array(z.string().max(200)).max(8).default([]),
   hintIntervalSeconds: z.number().int().min(2).max(120).default(8),
   mapImage: mediaRef,
+  /** challenge: punten bij mislukken (wordt afgetrokken) */
+  penalty: z.number().min(0).max(100).default(0),
+  /** opmaak op het presentatiescherm */
+  format: z.enum(QUESTION_FORMATS).default("standard"),
+  /** videofragment: start/stop van het vraagdeel en het onthuldeel (seconden) */
+  clip: ClipSchema.nullable().default(null),
+  /** reviewkaart */
+  review: ReviewSchema.nullable().default(null),
+  revealStyle: z.enum(REVEAL_STYLES).default("none"),
+  /** extra onthulgegevens (bijv. tijdlijn), pas zichtbaar bij de onthulling */
+  revealExtra: z.array(z.object({ label: z.string().max(120), value: z.string().max(60) })).max(12).default([]),
+  challenge: ChallengeSchema.nullable().default(null),
+  /** voorbereiding: bronnen, verificatie en benodigde media */
+  meta: MetaSchema.default(MetaSchema.parse({})),
   solution: QuestionSolution.default(QuestionSolution.parse({})),
 });
 export type Question = z.infer<typeof QuestionSchema>;
@@ -136,15 +243,30 @@ export type Question = z.infer<typeof QuestionSchema>;
 /* Ronde                                                               */
 /* ------------------------------------------------------------------ */
 
-export const ROUND_COLORS = ["#7847FF", "#20DBFF", "#FF4081", "#FFD344", "#2EE59D", "#FF8A3D"] as const;
+export const ROUND_COLORS = ["#E60026", "#F7F5F0", "#FF3D5A", "#F5C542", "#2BD16B", "#FF7A1A"] as const;
+
+export const ROUND_THEMES = ["auto", "kennis", "internet", "nutteloos", "hollywood", "markt", "review", "jaar", "challenge"] as const;
+export const ROUND_THEME_LABELS: Record<(typeof ROUND_THEMES)[number], string> = {
+  auto: "Automatisch",
+  kennis: "Algemene kennis (lampen)",
+  internet: "Internet (videospeler)",
+  nutteloos: "Nutteloze kennis (vraagtekens)",
+  hollywood: "Hollywood (filmstrip)",
+  markt: "Marktplaats (prijskaartjes)",
+  review: "Reviews (sterren)",
+  jaar: "Jaaroverzicht (kalender)",
+  challenge: "Challenges (stopwatch)",
+};
 
 export const RoundSchema = z.object({
   id,
   title: z.string().max(120).default("Nieuwe ronde"),
   description: z.string().max(400).default(""),
   image: mediaRef,
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#7847FF"),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#E60026"),
   time: TimeSetting.default({ mode: "inherit", seconds: 30 }),
+  /** visueel thema van de rondeïntroductie */
+  theme: z.enum(ROUND_THEMES).default("auto"),
   /** mystery round: titel blijft verborgen tot de introductie */
   mystery: z.boolean().default(false),
   /** ronde/eind-modus: algemene inlevertijd na de laatste vraag (0 = direct sluiten) */
@@ -207,6 +329,14 @@ export const QuizSettings = z.object({
   breakMessage: z.string().max(200).default("Even pauze! We gaan zo verder."),
   breakMinutes: z.number().int().min(1).max(120).default(10),
   plannedStart: z.string().max(5).default(""),
+  /** geluidsvolume presentatiescherm (0-100) */
+  volume: z.number().int().min(0).max(100).default(70),
+  /** animaties: volledig, beperkt of uit */
+  motion: z.enum(["full", "reduced", "off"]).default("full"),
+  /** ondertitel en datum op het openingsscherm */
+  subtitle: z.string().max(120).default(""),
+  /** vooraf ingestelde beslissingsvragen */
+  tiebreakers: z.array(z.object({ text: z.string().max(600), value: z.number(), unit: z.string().max(30).default("") })).max(10).default([]),
   /** extra speelmechanieken (allemaal standaard uit) */
   mechanics: z
     .object({
@@ -278,6 +408,12 @@ export function makeQuestion(type: QuestionType, overrides: Partial<Question> = 
   }
   if (type === "list") base.partial = true;
   if (type === "estimate") base.points = 1;
+  if (type === "challenge") {
+    base.points = 2;
+    base.penalty = 1;
+    base.challenge = { criteria: "", tool: "none" };
+    base.time = { mode: "custom", seconds: 30 };
+  }
   return QuestionSchema.parse({ ...base, ...overrides });
 }
 
@@ -302,6 +438,18 @@ export function isSoundOn(s: QuizSettings, key: SoundKey) {
 /** Vragen waar spelers niets in hoeven te vullen op hun telefoon */
 export function isBuzzer(q: Question) {
   return q.type === "buzzer";
+}
+
+/** Is de benodigde media voor deze vraag aanwezig? */
+export function assetStatus(q: Question): "ready" | "missing" | "check" | "optional" {
+  const needs = q.meta.needs;
+  const has = needs === "video" ? !!q.video : !!(q.image || q.options.some((o) => o.image));
+  if (needs === "image" || needs === "video") {
+    if (!has) return "missing";
+  }
+  if (q.meta.verification !== "verified") return "check";
+  if (needs === "image_optional" && !has) return "optional";
+  return "ready";
 }
 
 /** Leidt afgeleide oplossingsgegevens af: volgorde = invoervolgorde, paren = rijen. */
@@ -369,7 +517,11 @@ export function validateQuestion(q: Question): string[] {
     case "buzzer":
       if (!s.displayAnswer.trim() && !s.accepted.some((a) => a.trim())) errs.push("Vul het correcte antwoord in.");
       break;
+    case "challenge":
+      if (!q.challenge?.criteria.trim()) errs.push("Beschrijf wanneer de challenge geslaagd is.");
+      break;
   }
+  if (q.format === "video" && q.video && q.clip && q.clip.stop !== null && q.clip.stop <= q.clip.start) errs.push("Het stoppunt van het videofragment ligt vóór het startpunt.");
   if (q.special === "wager" && q.type === "buzzer") errs.push("Een alles-of-niets-vraag kan geen buzzervraag zijn.");
   return errs;
 }
@@ -400,6 +552,8 @@ export function displayAnswerOf(q: Question): string {
       return q.items.map((l) => `${l.text} = ${q.rightItems.find((r) => r.id === s.pairs[l.id])?.text ?? "?"}`).join(", ");
     case "map":
       return "Zie de kaart";
+    case "challenge":
+      return q.challenge?.criteria ?? "";
   }
 }
 
@@ -408,9 +562,8 @@ export function formatNumber(n: number) {
 }
 
 export const AVATARS = [
-  "rocket", "crown", "flame", "zap", "star", "ghost", "cat", "dog", "bird", "fish",
-  "rabbit", "turtle", "squirrel", "bug", "beer", "pizza", "cherry", "music", "gamepad", "trophy",
-  "anchor", "atom", "brain", "skull", "sun", "moon", "snowflake", "leaf", "gem", "heart",
+  "fatbike", "frikandelbroodje", "lichttoren", "fiets", "discobal", "worstenbroodje", "confettikanon", "studentenhuis", "bierglas", "verkeerskegel",
+  "crown", "flame", "zap", "star", "rocket", "music", "trophy", "pizza", "ghost", "gem",
 ] as const;
 export type Avatar = (typeof AVATARS)[number];
 

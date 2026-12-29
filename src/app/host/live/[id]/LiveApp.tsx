@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Copy, ExternalLink, MonitorPlay, MonitorX, QrCode as QrIcon, Undo2, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
+import { AlertTriangle, Copy, ExternalLink, Keyboard, MonitorPlay, MonitorX, QrCode as QrIcon, Undo2, Volume2, VolumeX, Wifi, WifiOff } from "lucide-react";
 import { Logo, QrCode, CodeDisplay } from "@/components/stage";
 import { Badge, Button, Modal, Spinner, cn, useToast } from "@/components/ui";
 import { emitAck, useRealtime, useServerTime } from "@/lib/realtime";
-import { LiveCtx, useSender, type HV } from "@/components/host/live/ctx";
+import { LiveCtx, useLive, useSender, type HV } from "@/components/host/live/ctx";
 import { StagePanel } from "@/components/host/live/StagePanel";
 import { PhaseControls } from "@/components/host/live/PhaseControls";
 import { AnswersPanel } from "@/components/host/live/AnswersPanel";
@@ -19,6 +19,7 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
   const toast = useToast();
   const { state: v, status, error } = useRealtime<HV>(() => emitAck("host:hello", { sessionId }), [sessionId]);
   const [linksOpen, setLinksOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
   useTheme();
 
   /* ---------------- sneltoetsen ---------------- */
@@ -30,13 +31,27 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.querySelector("[role=dialog]")) return; // modals vangen zelf Esc
       const k = e.key;
-      if (k === " ") {
+      const stopwatch = v.host.question?.type === "challenge" && v.host.question.challenge?.tool === "stopwatch" && v.tool?.startedAt != null;
+      if (k === " " && stopwatch) {
+        e.preventDefault();
+        void send({ type: "tool", op: "stop" });
+      } else if (k === " ") {
         e.preventDefault();
         if (v.phase === "QUESTION_PREVIEW") void send({ type: "startTimer" });
         else if (["QUESTION_ACTIVE", "QUESTION_PAUSED"].includes(v.phase)) void send({ type: "toggleTimer" });
-      } else if (k === "ArrowRight") {
+      } else if (k === "ArrowRight" || k === "Enter") {
         e.preventDefault();
         void send({ type: "next" });
+      } else if (k === "ArrowLeft") {
+        e.preventDefault();
+        void send({ type: "prev" }, { confirm: { title: "Terug naar de vorige vraag?", message: "Antwoorden en beoordelingen blijven bewaard.", confirmLabel: "Terug" } });
+      } else if (k === "l" || k === "L") {
+        void send({ type: "lock", locked: !v.locked });
+      } else if (k === "p" || k === "P") {
+        if (v.phase === "BREAK") void send({ type: "back" });
+        else if (!["QUESTION_ACTIVE", "QUESTION_PAUSED", "COUNTDOWN"].includes(v.phase)) void send({ type: "break", message: v.host.settings.breakMessage, minutes: v.host.settings.breakMinutes });
+      } else if (k === "?") {
+        setKeysOpen(true);
       } else if (k === "r" || k === "R") {
         if (v.host.question && ["QUESTION_CLOSED", "REVIEW"].includes(v.phase)) void send({ type: "reveal" });
       } else if (k === "s" || k === "S") {
@@ -150,6 +165,10 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
             >
               <Undo2 className="size-4" />
             </Button>
+            <AvControls />
+            <Button size="sm" variant="ghost" title="Sneltoetsen (?)" aria-label="Sneltoetsen tonen" onClick={() => setKeysOpen(true)}>
+              <Keyboard className="size-4" />
+            </Button>
           </div>
           {status !== "online" && (
             <div className="bg-bad/90 px-4 py-1.5 text-center text-sm font-semibold text-white" role="alert">
@@ -176,6 +195,29 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
         </div>
       </div>
 
+      <Modal open={keysOpen} onClose={() => setKeysOpen(false)} title="Sneltoetsen">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          {[
+            ["Spatie", "Timer starten / pauzeren (bij de stopwatch-challenge: stopwatch stoppen)"],
+            ["→ of Enter", "Volgende stap"],
+            ["←", "Vorige vraag"],
+            ["R", "Antwoord onthullen"],
+            ["S", "Tussenstand"],
+            ["L", "Aanmelden open/dicht"],
+            ["P", "Pauze aan/uit"],
+            ["F", "Volledig scherm"],
+            ["Esc", "Terug uit tussenstand of pauze"],
+            ["?", "Dit overzicht"],
+          ].map(([k, d]) => (
+            <div key={k} className="contents">
+              <dt>
+                <kbd className="rounded-md bg-panel-2 px-2 py-0.5 font-semibold ring-1 ring-line">{k}</kbd>
+              </dt>
+              <dd className="text-fg/85">{d}</dd>
+            </div>
+          ))}
+        </dl>
+      </Modal>
       <Modal open={linksOpen} onClose={() => setLinksOpen(false)} title="Meespelen en presenteren" wide>
         <div className="grid gap-6 sm:grid-cols-[220px_1fr]">
           <div>
@@ -213,4 +255,36 @@ function LinkRow({ label, url, onCopy, secret }: { label: string; url: string; o
 
 export function useNow(active: boolean) {
   return useServerTime(active, 4);
+}
+
+function AvControls() {
+  const { v, send } = useLive();
+  const muted = v.volume === 0;
+  return (
+    <div className="hidden items-center gap-1.5 md:flex">
+      <Button size="sm" variant="ghost" aria-label={muted ? "Geluid aan" : "Geluid dempen"} title={muted ? "Geluid aan" : "Geluid dempen"} onClick={() => send({ type: "av", muted: !muted })}>
+        {muted ? <VolumeX className="size-4 text-gold" /> : <Volume2 className="size-4" />}
+      </Button>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        defaultValue={v.volume || v.host.settings.volume}
+        aria-label="Volume presentatiescherm"
+        className="w-20 accent-[#E60026]"
+        onChange={(e) => send({ type: "av", volume: Number(e.target.value), muted: false }, { quiet: true })}
+      />
+      <select
+        value={v.motion}
+        onChange={(e) => send({ type: "av", motion: e.target.value })}
+        aria-label="Animaties op het scherm"
+        className="h-8 rounded-lg bg-panel-2 px-2 text-xs ring-1 ring-line"
+      >
+        <option value="full">Animaties: vol</option>
+        <option value="reduced">Animaties: beperkt</option>
+        <option value="off">Animaties: uit</option>
+      </select>
+    </div>
+  );
 }

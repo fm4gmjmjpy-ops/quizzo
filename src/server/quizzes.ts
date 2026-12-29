@@ -147,7 +147,9 @@ export async function createSession(hostId: string, quizId: string, opts: { test
   if (!quiz) return null;
   const snapshot: Snapshot = {
     quiz: { id: quiz.id, title: quiz.title, description: quiz.description, settings: quiz.settings },
-    rounds: quiz.rounds.map((r) => ({ ...r, questions: r.questions.map(normalizeQuestion) })),
+    rounds: quiz.rounds
+      .map((r) => ({ ...r, questions: r.questions.filter((x) => !x.meta?.disabled).map(normalizeQuestion) }))
+      .filter((r) => r.questions.length > 0),
   };
   const id = crypto.randomUUID();
   const code = await uniqueCode();

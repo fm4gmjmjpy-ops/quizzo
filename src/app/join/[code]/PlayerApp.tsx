@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerView, PublicQuestion } from "@/shared/game";
 import { AVATARS, REACTIONS } from "@/shared/quiz";
+import { EINDHOVEN_AVATARS } from "@/components/stage/eindhoven";
 import { emitAck, elapsedActive, getSocket, remainingOf, useRealtime, useServerTime } from "@/lib/realtime";
 import { AnswerInput } from "@/components/player/AnswerInputs";
 import { AnimatedNumber, fireConfetti, Logo, StageBackground, TeamAvatar, TimeBar } from "@/components/stage";
@@ -191,14 +192,16 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
             </label>
             <fieldset>
               <legend className="mb-3 font-semibold">Kies een avatar</legend>
-              <div className="grid grid-cols-6 gap-2.5">
+              <p className="-mt-2 mb-2 text-xs text-white/55">{EINDHOVEN_AVATARS[avatar]?.label ?? "Eigen foto kun je na het aanmelden uploaden"}</p>
+              <div className="grid grid-cols-5 gap-2.5">
                 {AVATARS.map((a) => (
                   <button
                     type="button"
                     key={a}
                     onClick={() => setAvatar(a)}
                     aria-pressed={avatar === a}
-                    aria-label={a}
+                    aria-label={EINDHOVEN_AVATARS[a]?.label ?? a}
+                    title={EINDHOVEN_AVATARS[a]?.label ?? a}
                     className={cn("grid place-items-center rounded-2xl p-1 transition-all", avatar === a ? "scale-110 bg-white/15 ring-2 ring-cyan" : "opacity-75")}
                   >
                     <TeamAvatar avatar={a} name="" size={44} />
@@ -208,7 +211,7 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
             </fieldset>
             {error && <p className="rounded-xl bg-bad/15 px-4 py-3 text-sm font-medium text-[#ffc0c8]">{error}</p>}
             <div className="sticky bottom-3 flex flex-col gap-3 pb-2">
-              <button disabled={busy || !name.trim()} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-cyan text-xl font-bold text-ink shadow-[0_14px_40px_-14px_#20DBFF] transition-transform active:scale-[0.98] disabled:opacity-40">
+              <button disabled={busy || !name.trim()} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-cyan text-xl font-bold text-ink shadow-[0_14px_40px_-14px_#F7F5F0] transition-transform active:scale-[0.98] disabled:opacity-40">
                 {busy ? <Loader2 className="size-5 animate-spin" /> : null} Deelnemen
               </button>
               <button type="button" onClick={() => setRecover(true)} className="text-sm text-white/55">
@@ -333,7 +336,7 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return (
         <Centered className="gap-6">
           <motion.div initial={{ scale: 0.6, rotate: -8 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
-            <TeamAvatar avatar={v.me.avatar} photo={v.me.photo} name={v.me.name} size={132} ring="rgba(32,219,255,.5)" />
+            <TeamAvatar avatar={v.me.avatar} photo={v.me.photo} name={v.me.name} size={132} ring="rgba(230,0,38,.5)" />
           </motion.div>
           <div>
             <p className="font-display text-3xl font-extrabold">{v.me.name}</p>
@@ -453,7 +456,7 @@ function Winner({ v }: { v: PlayerView }) {
     <Centered className="relative z-10 gap-5">
       <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 12 }} className="relative">
         <div className="absolute inset-0 -z-10 animate-pulse rounded-full bg-gold/30 blur-3xl" />
-        <Crown className="size-28 fill-gold/30 text-gold drop-shadow-[0_0_30px_#FFD344]" />
+        <Crown className="size-28 fill-gold/30 text-gold drop-shadow-[0_0_30px_#F5C542]" />
       </motion.div>
       <p className="font-display gold-text text-balance text-[2.6rem] font-extrabold leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,.6)]">Jullie hebben gewonnen!</p>
       <p className="text-xl">{v.me.name} · {v.me.total} punten</p>
@@ -751,7 +754,7 @@ function WagerBox({ v, wager, setWager }: { v: PlayerView; wager: number; setWag
       <p className="font-display text-3xl font-extrabold">Alles of niets</p>
       <p className="max-w-xs text-white/70">Hoeveel punten zet je in? Goed = punten erbij, fout = punten eraf. De vraag verschijnt zo.</p>
       <p className="font-display tabular text-6xl font-extrabold text-gold">{wager}</p>
-      <input type="range" min={0} max={max} value={wager} onChange={(e) => setWager(Number(e.target.value))} className="w-full accent-[#FFD344]" aria-label="Inzet" />
+      <input type="range" min={0} max={max} value={wager} onChange={(e) => setWager(Number(e.target.value))} className="w-full accent-[#F5C542]" aria-label="Inzet" />
       <p className="text-sm text-white/50">Maximaal {max} punten</p>
       <button
         onClick={async () => {
@@ -795,7 +798,7 @@ function BuzzerScreen({ v, header, closed }: { v: PlayerView; header: React.Reac
             disabled={!can}
             onClick={buzz}
             className="font-display grid size-64 place-items-center rounded-full text-4xl font-extrabold text-white disabled:opacity-35"
-            style={{ background: "radial-gradient(circle at 35% 30%, #ff8ab0, #FF4081 45%, #a40d45)", boxShadow: "0 24px 60px -16px #FF4081, inset 0 -10px 30px rgba(0,0,0,.3), inset 0 6px 16px rgba(255,255,255,.35)" }}
+            style={{ background: "radial-gradient(circle at 35% 30%, #ff8ab0, #FF3D5A 45%, #a40d45)", boxShadow: "0 24px 60px -16px #FF3D5A, inset 0 -10px 30px rgba(0,0,0,.3), inset 0 6px 16px rgba(255,255,255,.35)" }}
           >
             {closed ? "Gesloten" : "BUZZ"}
           </motion.button>

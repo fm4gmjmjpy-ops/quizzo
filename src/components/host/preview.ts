@@ -33,11 +33,18 @@ export function toPublicQuestion(q: Question, index: number, total: number): Pub
     number: index + 1,
     total,
     attempt: 1,
+    format: q.format,
+    clip: q.clip,
+    review: q.review,
+    revealStyle: q.revealStyle,
+    challenge: q.challenge,
+    penalty: q.penalty,
+    globalNumber: index + 1,
   };
 }
 
 export function toPublicRound(r: Round, index: number): PublicRound {
-  return { id: r.id, title: r.title, description: r.description, image: mediaSrc(r.image), color: r.color, number: index + 1, questionCount: r.questions.length, mystery: r.mystery, tiebreak: false };
+  return { id: r.id, title: r.title, description: r.description, image: mediaSrc(r.image), color: r.color, number: index + 1, questionCount: r.questions.length, mystery: r.mystery, tiebreak: false, theme: r.theme };
 }
 
 export function previewTimer(q: Question, r: Round, s: QuizSettings): TimerState {
@@ -66,6 +73,10 @@ export function previewReveal(raw: Question): RevealInfo {
     invalidated: false,
     closestTeams: [],
     mapPins: [],
+    revealStyle: q.revealStyle,
+    revealExtra: q.revealExtra,
+    estimates: [],
+    challengeResults: [],
   };
 }
 

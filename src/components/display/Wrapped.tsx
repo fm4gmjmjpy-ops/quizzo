@@ -38,7 +38,7 @@ export function WrappedStage({ data, slide }: { data: WrappedData; slide: number
   );
 }
 
-const STAT_COLORS = ["#20DBFF", "#FF4081", "#FFD344", "#7847FF", "#2EE59D", "#FF8A3D"];
+const STAT_COLORS = ["#F7F5F0", "#FF3D5A", "#F5C542", "#E60026", "#2BD16B", "#FF7A1A"];
 
 function StatSlide({ stat, index, total }: { stat: WrappedData["stats"][number]; index: number; total: number }) {
   const color = STAT_COLORS[index % STAT_COLORS.length];
@@ -109,7 +109,7 @@ export function SummaryCard({ data, orientation, className, id }: { data: Wrappe
       className={cn("relative overflow-hidden bg-ink text-white", className)}
       style={{ aspectRatio: portrait ? "9 / 16" : "16 / 9", fontSize: portrait ? "calc(var(--card-w, 1080px) / 36)" : "calc(var(--card-w, 1920px) / 64)", containerType: "inline-size" }}
     >
-      <div className="absolute inset-0" style={{ background: "radial-gradient(80% 60% at 15% 10%, #7847FF66, transparent 60%), radial-gradient(70% 60% at 90% 90%, #FF408155, transparent 60%), radial-gradient(60% 50% at 85% 15%, #20DBFF33, transparent 60%)" }} />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(80% 60% at 15% 10%, #E6002666, transparent 60%), radial-gradient(70% 60% at 90% 90%, #FF3D5A55, transparent 60%), radial-gradient(60% 50% at 85% 15%, #F7F5F033, transparent 60%)" }} />
       <div className={cn("relative flex size-full flex-col", portrait ? "p-[2.4em]" : "p-[2.6em]")}>
         <div className="flex items-center justify-between">
           <Logo size="sm" className="!text-[1.6em]" />
@@ -119,7 +119,7 @@ export function SummaryCard({ data, orientation, className, id }: { data: Wrappe
         <div className={cn("mt-[1.2em] flex gap-[1.2em]", portrait ? "flex-col" : "flex-row items-end")}>
           {s.podium.map((p, i) => (
             <div key={p.name} className={cn("flex items-center gap-[0.8em] rounded-[1em] px-[1em] py-[0.8em] ring-1 ring-white/10", i === 0 ? "bg-gold/15" : "bg-white/[0.06]", !portrait && "flex-1")}>
-              <span className="font-display text-[2.2em] font-black" style={{ color: ["#FFD344", "#DDE5F2", "#F0A970"][p.rank - 1] ?? "#fff" }}>
+              <span className="font-display text-[2.2em] font-black" style={{ color: ["#F5C542", "#DDE5F2", "#F0A970"][p.rank - 1] ?? "#fff" }}>
                 {p.rank}
               </span>
               <TeamAvatar avatar={p.avatar} name={p.name} size="2.6em" />

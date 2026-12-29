@@ -10,7 +10,7 @@ function mc(text: string, options: string[], correct: number, extra: Partial<Que
 }
 
 export function demoRounds() {
-  const r1 = makeRound({ title: "Algemene kennis", description: "Een warming-up met van alles wat.", color: "#7847FF" });
+  const r1 = makeRound({ title: "Algemene kennis", description: "Een warming-up met van alles wat.", color: "#E60026" });
   r1.questions = [
     mc("Wat is de hoofdstad van Australië?", ["Sydney", "Canberra", "Melbourne", "Perth"], 1, {
       explanation: "Canberra werd in 1908 gekozen als compromis tussen rivalen Sydney en Melbourne.",
@@ -25,7 +25,7 @@ export function demoRounds() {
     makeQuestion("number", { text: "Hoeveel provincies heeft Nederland?", solution: { value: 12, tolerance: 0 } as any }),
     makeQuestion("estimate", { text: "Hoeveel inwoners heeft Nederland ongeveer (in miljoenen)?", unit: "miljoen", solution: { value: 18, tolerance: 0 } as any, explanation: "Begin 2025 telde Nederland ruim 18 miljoen inwoners." }),
   ];
-  const r2 = makeRound({ title: "Sport", description: "Van voetbal tot Formule 1.", color: "#20DBFF" });
+  const r2 = makeRound({ title: "Sport", description: "Van voetbal tot Formule 1.", color: "#F7F5F0" });
   r2.questions = [
     mc("Hoeveel spelers staan er per team op het veld bij voetbal?", ["9", "10", "11", "12"], 2),
     makeQuestion("open", {
@@ -46,7 +46,7 @@ export function demoRounds() {
     makeQuestion("higherlower", { text: "Is een marathon langer of korter dan 40 kilometer?", reference: "40 kilometer", solution: { correct: ["higher"] } as any, explanation: "Een marathon is 42,195 km." }),
     makeQuestion("number", { text: "In welk jaar won Nederland het EK voetbal?", unit: "", solution: { value: 1988, tolerance: 0 } as any }),
   ];
-  const r3 = makeRound({ title: "De finaleronde", description: "Nu telt alles. Inclusief een bomvraag!", color: "#FF4081" });
+  const r3 = makeRound({ title: "De finaleronde", description: "Nu telt alles. Inclusief een bomvraag!", color: "#FF3D5A" });
   r3.questions = [
     (() => {
       const x = mc("Welke planeet staat het dichtst bij de zon?", ["Venus", "Mercurius", "Mars", "Aarde"], 1);

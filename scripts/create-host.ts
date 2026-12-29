@@ -5,7 +5,7 @@
 import "./env";
 import readline from "node:readline";
 import { createHost, setHostPassword } from "../src/server/auth";
-import { createDemoQuiz } from "../src/server/demo";
+import { createPsmrQuiz } from "../src/server/psmr";
 import { runMigrations } from "../src/server/migrate";
 import { getPool, q1 } from "../src/server/db";
 
@@ -45,7 +45,7 @@ async function main() {
     return;
   }
   const h = await createHost(email, name, password);
-  await createDemoQuiz(h.id);
+  await createPsmrQuiz(h.id);
   console.log(`Quizmaster aangemaakt: ${h.email} (met voorbeeldquiz).`);
 }
 

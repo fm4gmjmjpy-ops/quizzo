@@ -8,6 +8,8 @@ Realtime pubquiz voor de kroeg, het bedrijfsfeest of de verjaardag. Drie scherme
 
 Getest met 150 gelijktijdige teams op één kleine server (zie *Tests*).
 
+> **Huidige editie: De Grote Huize PSMR Oud & Nieuw Pubquiz 2026** (Eindhoven, 31 december 2026). 8 rondes, 62 onderdelen, max. 68 punten, met fysieke challenges (+2/−1/0) en de pagina *Voorbereiding* voor media, prompts en verificatie. Zie **[docs/PSMR.md](docs/PSMR.md)** voor de handleiding, de lijst met nog te uploaden media en de antwoorden die je zelf moet controleren. Het woordmerk ‘Huize PSMR’ is tijdelijk en niet officieel.
+
 ---
 
 ## Inhoud

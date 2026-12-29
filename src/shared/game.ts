@@ -1,4 +1,4 @@
-import type { QuizOption, QuestionType, QuizSettings } from "./quiz";
+import type { QuizOption, QuestionType, QuizSettings, Question } from "./quiz";
 
 export const PHASES = [
   "LOBBY",
@@ -108,6 +108,23 @@ export interface BuzzEntry {
   result?: "correct" | "incorrect";
 }
 
+export interface ToolState {
+  questionId: string;
+  teamId: string | null;
+  /** stopwatch */
+  startedAt: number | null;
+  elapsedMs: number | null;
+  /** jury / pogingen: null = nog niet beoordeeld */
+  marks: (boolean | null)[];
+  /** teller */
+  count: number;
+  /** lengte (cm) */
+  value: number | null;
+  /** uitkomst zichtbaar op het scherm */
+  revealed: boolean;
+  seq: number;
+}
+
 export interface GameState {
   phase: Phase;
   cursor: Cursor;
@@ -136,8 +153,14 @@ export interface GameState {
   leaderboard: { mode: "top5" | "top10" | "all"; page: number; scope: "public" | "final"; prevRanks: Record<string, number> };
   podiumStep: number;
   breakInfo: { message: string; endsAt: number | null; showQr: boolean; returnTo: Phase } | null;
-  media: { action: "idle" | "play" | "pause"; seq: number; at: number; target: "audio" | "video" };
+  media: { action: "idle" | "play" | "pause"; seq: number; at: number; target: "audio" | "video"; restart?: boolean; segment?: "question" | "reveal" };
   buzzer: { open: boolean; order: BuzzEntry[] };
+  /** hulpmiddel van de huidige challenge (stopwatch, jury, teller, pogingen, lengte) */
+  tool: ToolState | null;
+  /** geblokkeerde teamnamen (kunnen niet opnieuw deelnemen) */
+  blockedNames: string[];
+  /** live overschrijving van volume/animaties vanuit het regiepaneel */
+  av?: { volume: number; muted: boolean; motion: "full" | "reduced" | "off" };
   /** alleen deze teams mogen antwoorden (head-to-head / beslissingsvraag) */
   eligibleTeams: string[] | null;
   wheel: { spinning: boolean; resultIndex: number | null; seq: number; items: string[] } | null;
@@ -189,6 +212,8 @@ export function initialState(): GameState {
     breakInfo: null,
     media: { action: "idle", seq: 0, at: 0, target: "audio" },
     buzzer: { open: false, order: [] },
+    tool: null,
+    blockedNames: [],
     eligibleTeams: null,
     wheel: null,
     wrappedSlide: 0,
@@ -219,6 +244,7 @@ export interface PublicTeam {
   photo: string | null;
   online: boolean;
   joinedAt: number;
+  test: boolean;
 }
 
 export interface PublicQuestion {
@@ -252,6 +278,14 @@ export interface PublicQuestion {
   number: number; // 1-based binnen ronde
   total: number; // aantal vragen in ronde
   attempt: number;
+  format: Question["format"];
+  clip: Question["clip"];
+  review: Question["review"];
+  revealStyle: Question["revealStyle"];
+  challenge: Question["challenge"];
+  penalty: number;
+  /** quiznummer over alle rondes heen (1-based) */
+  globalNumber: number;
 }
 
 export interface RevealInfo {
@@ -273,6 +307,12 @@ export interface RevealInfo {
   /** schatting: winnende teams */
   closestTeams: string[];
   mapPins: { x: number; y: number; correct: boolean }[];
+  revealStyle: Question["revealStyle"];
+  revealExtra: Question["revealExtra"];
+  /** schatting: alle ingestuurde getallen (voor de schaal) */
+  estimates: { teamId: string; name: string; value: number; closest: boolean }[];
+  /** challenge: uitslag per deelnemend team */
+  challengeResults: { teamId: string; name: string; avatar: string; join: boolean; result: "passed" | "failed" | "pending" | "skipped" }[];
 }
 
 export interface PublicRound {
@@ -285,6 +325,7 @@ export interface PublicRound {
   questionCount: number;
   mystery: boolean;
   tiebreak: boolean;
+  theme: string;
 }
 
 export interface LeaderRow {
@@ -343,6 +384,13 @@ export interface PublicView {
   locked: boolean;
   streaks: { teamId: string; name: string; streak: number }[];
   roundWinners: { teamId: string; name: string; points: number }[] | null;
+  tool: ToolState | null;
+  /** challenge: wie doet er mee (live) */
+  challengeEntries: { teamId: string; name: string; avatar: string; join: boolean }[];
+  /** media van de volgende vraag (vooraf laden) */
+  preload: string[];
+  volume: number;
+  motion: "full" | "reduced" | "off";
 }
 
 export interface PlayerAnswerInfo {

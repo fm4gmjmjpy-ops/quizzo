@@ -9,7 +9,7 @@ import { cn } from "@/components/ui";
 import { play } from "@/lib/sfx";
 
 const COLORS: Record<number, { top: string; side: string; text: string; label: string }> = {
-  1: { top: "linear-gradient(180deg,#ffe27a,#ffb300)", side: "#b37a00", text: "#FFD344", label: "1" },
+  1: { top: "linear-gradient(180deg,#ffe27a,#ffb300)", side: "#b37a00", text: "#F5C542", label: "1" },
   2: { top: "linear-gradient(180deg,#eef3fb,#a9b6cc)", side: "#6d7a90", text: "#DDE5F2", label: "2" },
   3: { top: "linear-gradient(180deg,#f4b47c,#c06a2c)", side: "#86461b", text: "#F0A970", label: "3" },
 };
@@ -64,7 +64,7 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
                       transition={{ type: "spring", stiffness: 160, damping: 14, delay: 0.25 }}
                       className="relative z-10 mb-[1em] flex flex-col items-center gap-[0.5em] text-center"
                     >
-                      {rank === 1 && <Crown className="size-[4em] fill-gold/30 text-gold drop-shadow-[0_0_25px_#FFD344]" />}
+                      {rank === 1 && <Crown className="size-[4em] fill-gold/30 text-gold drop-shadow-[0_0_25px_#F5C542]" />}
                       <div className="flex -space-x-[0.8em]">
                         {teams.slice(0, 3).map((t) => (
                           <TeamAvatar key={t.teamId} avatar={t.avatar} photo={t.photo} name={t.name} size={rank === 1 ? "6em" : "4.6em"} ring={c.text} />
@@ -83,7 +83,7 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
                 animate={{ height: HEIGHT[rank] }}
                 transition={{ type: "spring", stiffness: 80, damping: 18, delay: 0.1 * rank }}
                 className="relative w-full overflow-hidden rounded-t-[1.2em]"
-                style={{ background: shown ? c.top : "linear-gradient(180deg,#2c1a66,#21134D)", boxShadow: shown ? `0 -20px 80px -30px ${c.text}` : undefined }}
+                style={{ background: shown ? c.top : "linear-gradient(180deg,#2E2E2E,#242424)", boxShadow: shown ? `0 -20px 80px -30px ${c.text}` : undefined }}
               >
                 <div className="absolute inset-x-0 bottom-0 top-[0.9em]" style={{ background: shown ? `linear-gradient(180deg, ${c.side}, ${c.side}cc)` : "#1a1040" }} />
                 <span className="font-display absolute inset-x-0 top-[0.4em] text-center text-[5em] font-black" style={{ color: shown ? "rgba(255,255,255,.92)" : "rgba(255,255,255,.12)" }}>

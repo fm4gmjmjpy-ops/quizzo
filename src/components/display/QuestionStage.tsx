@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
 import { Bomb, Check, Gift, Lightbulb, MapPin, Smartphone, Sparkles, Users } from "lucide-react";
 import type { PublicQuestion, PublicRound, RevealInfo, TimerState, Phase } from "@/shared/game";
 import { ANSWER_STYLES } from "@/config/brand";
@@ -8,6 +9,8 @@ import { AnswerShape, TimerRing, TimeBar } from "@/components/stage";
 import { EffectImage } from "@/components/stage/media";
 import { cn } from "@/components/ui";
 import { elapsedActive, remainingOf } from "@/lib/realtime";
+import type { ToolState } from "@/shared/game";
+import { ChallengeStage, EstimateScale, MissingMedia, PriceCounter, ReviewCard, RgbReveal, TimelineReveal, formatValue } from "./Specials";
 
 export interface QuestionStageProps {
   q: PublicQuestion;
@@ -27,6 +30,9 @@ export interface QuestionStageProps {
   jokerNote?: boolean;
   /** pixelgrootte van 1em op dit scherm */
   em?: number;
+  tool?: ToolState | null;
+  challengeEntries?: { teamId: string; name: string; avatar: string; join: boolean }[];
+  teamName?: (id: string) => string;
 }
 
 export function textSize(text: string, hasMedia: boolean, hasOptions: boolean) {
@@ -44,36 +50,50 @@ export function QuestionStage(p: QuestionStageProps) {
   const closed = ["QUESTION_CLOSED", "REVIEW"].includes(phase) || revealed;
   const hasChoice = ["mc", "truefalse", "higherlower"].includes(q.type) && q.options.length > 0;
   const effectProgress = q.imageEffect === "none" ? 1 : phase === "QUESTION_PREVIEW" || phase === "COUNTDOWN" ? 0 : closed ? 1 : elapsedActive(timer, now) / 1000 / q.imageEffectSeconds;
-  const hasVisual = !!(q.image || q.video || q.gallery.length || (q.type === "map" && q.mapImage));
+  const isReview = q.format === "review" && !!q.review;
+  const needsImage = q.format === "image" && !q.image && !q.gallery.length;
+  const needsVideo = q.format === "video" && !q.video;
+  const hasVisual = !!(q.image || q.video || q.gallery.length || (q.type === "map" && q.mapImage) || isReview || needsImage || needsVideo);
+  const bigVisual = q.format === "image" || q.format === "video";
   const unit = p.playMode === "individual" ? "spelers" : "teams";
   const wagerPreview = q.special === "wager" && phase === "QUESTION_PREVIEW";
-  const accent = round?.color ?? "#7847FF";
+  const accent = round?.color ?? "#E60026";
+  // ‘TIJD IS OM!’ kort tonen (niet bij challenges: daar is de tijd alleen om te kiezen)
+  const [timeUpBanner, setTimeUpBanner] = useState(false);
+  useEffect(() => {
+    if (phase !== "QUESTION_CLOSED" || q.type === "challenge") return setTimeUpBanner(false);
+    setTimeUpBanner(true);
+    const t = setTimeout(() => setTimeUpBanner(false), 2600);
+    return () => clearTimeout(t);
+  }, [phase, q.id, q.type]);
 
   return (
     <div className="relative flex size-full flex-col px-[3.2em] pb-[2.4em] pt-[2em]">
       {/* bovenbalk */}
       <header className="flex items-center gap-[1.2em]">
         <div className="flex min-w-0 items-center gap-[0.8em]">
-          <span className="font-display rounded-[0.6em] px-[0.7em] py-[0.25em] text-[1.1em] font-bold text-ink" style={{ background: accent }}>
+          <span className="title-lg bg-red px-[0.8em] py-[0.15em] text-[1.5em] text-offwhite [clip-path:polygon(6%_0,100%_0,94%_100%,0_100%)]" style={{ background: round?.tiebreak ? "#B8860B" : undefined }}>
             {round?.tiebreak ? "Beslissing" : `Ronde ${round?.number ?? ""}`}
           </span>
-          <span className="truncate text-[1.25em] font-semibold text-white/85">{round?.title}</span>
+          <span className="title-lg truncate text-[1.6em] text-white/85">{round?.title}</span>
         </div>
         <div className="ml-auto flex items-center gap-[1em]">
           {q.special !== "none" && <SpecialBadge special={q.special} points={q.points} />}
-          <span className="font-display tabular text-[1.4em] font-bold text-white/90">
-            {q.number}
+          <span className="title-lg tabular text-[1.8em] text-white/90">
+            {q.type === "challenge" ? "Challenge" : "Vraag"} {q.number}
             <span className="text-white/40">/{q.total}</span>
           </span>
         </div>
       </header>
       <div className="mt-[0.7em] flex gap-[0.35em]">
         {Array.from({ length: q.total }, (_, i) => (
-          <span key={i} className="h-[0.32em] flex-1 rounded-full" style={{ background: i < q.number - 1 ? accent : i === q.number - 1 ? "#fff" : "rgba(255,255,255,.12)" }} />
+          <span key={i} className="h-[0.32em] flex-1 -skew-x-[20deg]" style={{ background: i < q.number - 1 ? "#E60026" : i === q.number - 1 ? "#F7F5F0" : "rgba(255,255,255,.12)" }} />
         ))}
       </div>
 
-      {wagerPreview ? (
+      {q.type === "challenge" ? (
+        <ChallengeStage q={q} phase={phase} reveal={reveal} tool={p.tool ?? null} entries={p.challengeEntries ?? []} teamName={p.teamName ?? (() => "")} now={now} remainingMs={timer.durationMs !== null ? remaining : null} />
+      ) : wagerPreview ? (
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <Sparkles className="size-[5em] text-gold" />
           <h1 className="font-display mt-[0.4em] text-[5em] font-extrabold">Alles of niets</h1>
@@ -82,15 +102,15 @@ export function QuestionStage(p: QuestionStageProps) {
       ) : (
         <div className={cn("flex min-h-0 flex-1 gap-[2.4em] pt-[1.6em]", hasVisual ? "flex-row" : "flex-col")}>
           {/* vraagtekst */}
-          <div className={cn("flex min-w-0 flex-col", hasVisual ? "w-[46%] justify-center" : "flex-1 items-center justify-center text-center")}>
+          <div className={cn("flex min-w-0 flex-col", hasVisual ? (bigVisual ? "w-[34%] justify-center" : "w-[44%] justify-center") : "flex-1 items-center justify-center text-center")}>
             {q.text && (
               <motion.h1
                 key={q.id + "t"}
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                className={cn("font-display text-balance font-bold leading-[1.15] tracking-[-0.02em] text-white [overflow-wrap:anywhere]", !hasVisual && "max-w-[22em]")}
-                style={{ fontSize: textSize(q.text, hasVisual, hasChoice) }}
+                className={cn("font-display text-balance font-bold leading-[1.08] text-offwhite [overflow-wrap:anywhere]", !hasVisual && "max-w-[22em]")}
+                style={{ fontSize: `calc(${textSize(q.text, hasVisual, hasChoice)} * 1.12)` }}
               >
                 {q.text}
               </motion.h1>
@@ -119,7 +139,10 @@ export function QuestionStage(p: QuestionStageProps) {
           {hasVisual && (
             <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
               {p.mediaSlot}
-              {!p.mediaSlot && q.image && (
+              {isReview && <ReviewCard review={q.review!} revealed={revealed} />}
+              {needsImage && <MissingMedia kind="image" />}
+              {needsVideo && <MissingMedia kind="video" />}
+              {!p.mediaSlot && q.image && !isReview && (
                 <EffectImage src={q.image} effect={q.imageEffect} progress={effectProgress} seed={q.id} className="size-full max-h-full rounded-[1.4em] bg-black/30 shadow-2xl ring-1 ring-white/10" />
               )}
               {q.gallery.length > 0 && (
@@ -136,9 +159,32 @@ export function QuestionStage(p: QuestionStageProps) {
       )}
 
       {/* onderkant */}
-      {!wagerPreview && (
+      {!wagerPreview && q.type !== "challenge" && (
         <footer className="mt-[1.4em]">
-          {hasChoice ? (
+          {revealed && reveal?.revealStyle === "timeline" && reveal.revealExtra.length > 0 && <TimelineReveal items={reveal.revealExtra} />}
+          {revealed && reveal?.revealStyle === "rgb" && (
+            <div className="mb-[0.8em]">
+              <RgbReveal />
+            </div>
+          )}
+          {revealed && reveal?.revealStyle === "price" && q.type === "mc" && reveal.revealExtra.length > 0 && (
+            <div className="mb-[0.8em] flex justify-center gap-[1.2em]">
+              {reveal.revealExtra.map((x, i) => (
+                <motion.span key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 + i * 0.2 }} className="title-lg bg-gold px-[0.6em] py-[0.15em] text-[1.6em] text-anthracite">
+                  {x.label}: {x.value}
+                </motion.span>
+              ))}
+            </div>
+          )}
+          {q.type === "estimate" && revealed && reveal ? (
+            <div className="flex flex-col items-center gap-[0.8em]">
+              <div className="flex items-center gap-[0.8em] bg-good px-[1.4em] py-[0.3em] text-anthracite">
+                <Check className="size-[2em]" strokeWidth={3} />
+                {reveal.value !== null && reveal.revealStyle === "price" ? <PriceCounter value={reveal.value} unit={q.unit} className="!text-anthracite text-[3.4em]" /> : <span className="title-xl text-[3.2em]">{reveal.value !== null ? formatValue(reveal.value, q.unit) : reveal.answerText}</span>}
+              </div>
+              {reveal.estimates.length > 0 && <EstimateScale reveal={reveal} unit={q.unit} />}
+            </div>
+          ) : hasChoice ? (
             <ChoiceCards q={q} reveal={reveal} eliminated={p.eliminated ?? []} showCounts={!!p.showDistribution && revealed} />
           ) : q.type === "buzzer" ? (
             <BuzzerStrip buzzer={p.buzzer} phase={phase} />
@@ -180,11 +226,11 @@ export function QuestionStage(p: QuestionStageProps) {
 
       {/* timer + teller */}
       <div className="pointer-events-none absolute right-[3.2em] top-[5.6em] flex flex-col items-end gap-[0.8em]">
-        {timer.durationMs !== null && !revealed && !wagerPreview && (
+        {timer.durationMs !== null && !revealed && !wagerPreview && q.type !== "challenge" && (
           <TimerRing remainingMs={phase === "QUESTION_PREVIEW" ? timer.durationMs : remaining} durationMs={timer.durationMs} paused={phase === "QUESTION_PAUSED"} size={Math.round((p.em ?? 20) * 7.5)} />
         )}
       </div>
-      {!revealed && (
+      {!revealed && q.type !== "challenge" && (
         <div className="pointer-events-none absolute left-[3.2em] top-[4.4em] flex items-center gap-[0.5em] rounded-full bg-white/[0.07] px-[0.9em] py-[0.35em] text-[1.25em] font-semibold ring-1 ring-white/10">
           <Users className="size-[1em] text-cyan" />
           <span className="tabular">
@@ -210,9 +256,9 @@ export function QuestionStage(p: QuestionStageProps) {
         </div>
       )}
       <AnimatePresence>
-        {phase === "QUESTION_CLOSED" && (
+        {timeUpBanner && (
           <motion.div initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 20 }} className="pointer-events-none absolute inset-0 grid place-items-center">
-            <div className="font-display rotate-[-4deg] rounded-[0.4em] bg-pink px-[0.8em] py-[0.2em] text-[6em] font-extrabold text-white shadow-[0_30px_80px_-20px_#FF4081]">Tijd is om!</div>
+            <div className="title-xl rotate-[-4deg] bg-red px-[0.8em] py-[0.1em] text-[7.4em] text-offwhite shadow-[0_30px_80px_-20px_#E60026] [clip-path:polygon(4%_0,100%_0,96%_100%,0_100%)]">TIJD IS OM!</div>
           </motion.div>
         )}
         {phase === "REVIEW" && (
@@ -267,8 +313,8 @@ function ChoiceCards({ q, reveal, eliminated, showCounts }: { q: PublicQuestion;
             transition={{ delay: reveal ? 0 : 0.15 + i * 0.08, type: "spring", stiffness: 260, damping: 26 }}
             className={cn("relative flex items-center gap-[0.9em] overflow-hidden rounded-[1.1em] px-[1.1em] text-white", hasImages ? "min-h-[8.5em] py-[0.6em]" : "min-h-[4.6em] py-[0.7em]")}
             style={{
-              background: correct ? "linear-gradient(140deg, #2EE59D, #0f9e67)" : `linear-gradient(140deg, ${st.color}, ${st.deep})`,
-              boxShadow: correct ? "0 0 0 0.25em rgba(255,255,255,.9), 0 20px 60px -20px #2EE59D" : `inset 0 1px 0 rgba(255,255,255,.28), 0 18px 40px -26px ${st.color}`,
+              background: correct ? "linear-gradient(140deg, #2BD16B, #0f9e67)" : `linear-gradient(140deg, ${st.color}, ${st.deep})`,
+              boxShadow: correct ? "0 0 0 0.25em rgba(255,255,255,.9), 0 20px 60px -20px #2BD16B" : `inset 0 1px 0 rgba(255,255,255,.28), 0 18px 40px -26px ${st.color}`,
             }}
           >
             {showCounts && d && (
@@ -301,7 +347,7 @@ function ChoiceCards({ q, reveal, eliminated, showCounts }: { q: PublicQuestion;
 function RevealAnswerBar({ reveal, q }: { reveal: RevealInfo; q: PublicQuestion }) {
   return (
     <div className="flex flex-col items-center gap-[1em]">
-      <motion.div initial={{ opacity: 0, scale: 0.85, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }} className="flex items-center gap-[0.8em] rounded-[1.1em] bg-gradient-to-br from-good to-[#0f9e67] px-[1.6em] py-[0.6em] shadow-[0_20px_60px_-20px_#2EE59D]">
+      <motion.div initial={{ opacity: 0, scale: 0.85, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }} className="flex items-center gap-[0.8em] rounded-[1.1em] bg-gradient-to-br from-good to-[#0f9e67] px-[1.6em] py-[0.6em] shadow-[0_20px_60px_-20px_#2BD16B]">
         <Check className="size-[2.2em] text-white" strokeWidth={3} />
         <span className="font-display text-[2.6em] font-extrabold text-white">{reveal.answerText}</span>
       </motion.div>

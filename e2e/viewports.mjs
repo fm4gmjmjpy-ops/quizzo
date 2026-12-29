@@ -14,7 +14,7 @@ const hbox = track(host);
 hbox.state = (await ack(host, "host:hello", { sessionId: session.id })).state;
 const names = ["De Kenners", "Quizbeesten", "Brainstorm", "Team Tafel 7", "De Weetjes", "Slimme Gasten", "Pubvrienden", "Nerds United", "De Gokkers", "Last Minute", "Zonder Naam", "Café Kampioenen", "De Uitblinkers", "Kwis Kwis", "Hersenkrakers", "Tafel Twaalf"];
 const bots = [];
-for (const [i, n] of names.entries()) bots.push(await joinPlayer(session.code, n, ["rocket", "crown", "flame", "zap", "star", "ghost", "cat", "dog", "bird", "fish", "rabbit", "turtle", "beer", "pizza", "music", "trophy"][i]));
+for (const [i, n] of names.entries()) bots.push(await joinPlayer(session.code, n, ["rocket", "crown", "flame", "zap", "star", "ghost", "fatbike", "frikandelbroodje", "lichttoren", "fiets", "discobal", "worstenbroodje", "bierglas", "pizza", "music", "trophy"][i]));
 
 const browser = await chromium.launch();
 const displayUrl = `${BASE}/display/${session.code}?k=${session.displayKey}`;

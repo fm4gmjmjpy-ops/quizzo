@@ -1,26 +1,35 @@
 @import "tailwindcss";
-@import "@fontsource-variable/unbounded";
-@import "@fontsource-variable/outfit";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/barlow-condensed/800.css";
+@import "@fontsource/barlow-condensed/900.css";
+@import "@fontsource/barlow-condensed/800-italic.css";
+@import "@fontsource/barlow-condensed/900-italic.css";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --font-display: "Unbounded Variable", "Outfit Variable", system-ui, sans-serif;
-  --font-sans: "Outfit Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-ink: #090b24;
-  --color-ink-2: #0f1233;
-  --color-plum: #21134d;
-  --color-plum-2: #2c1a66;
-  --color-volt: #7847ff;
-  --color-volt-soft: #a98bff;
-  --color-cyan: #20dbff;
-  --color-pink: #ff4081;
-  --color-gold: #ffd344;
-  --color-good: #2ee59d;
-  --color-bad: #ff4d5e;
-  --color-silver: #c9d3e6;
-  --color-bronze: #e09a5f;
+  --color-ink: #111111;
+  --color-ink-2: #181818;
+  --color-plum: #242424;
+  --color-plum-2: #2E2E2E;
+  --color-volt: #E60026;
+  --color-red: #E60026;
+  --color-offwhite: #F7F5F0;
+  --color-anthracite: #111111;
+  --color-steel: #242424;
+  --color-volt-soft: #FF6B7F;
+  --color-cyan: #F7F5F0;
+  --color-pink: #FF3D5A;
+  --color-gold: #F5C542;
+  --color-good: #2BD16B;
+  --color-bad: #FF3347;
+  --color-silver: #D4D2CC;
+  --color-bronze: #C98A55;
 
   /* host-thema (wisselt tussen donker/licht) */
   --color-bg: var(--t-bg);
@@ -38,23 +47,23 @@
 
 :root,
 [data-theme="dark"] {
-  --t-bg: #090b24;
-  --t-panel: #121539;
-  --t-panel-2: #1a1d4a;
-  --t-line: rgb(255 255 255 / 0.09);
-  --t-fg: #f4f2ff;
-  --t-muted: #9a9cc8;
-  --t-accent: #a98bff;
+  --t-bg: #111111;
+  --t-panel: #1B1B1B;
+  --t-panel-2: #262626;
+  --t-line: rgb(255 255 255 / 0.10);
+  --t-fg: #F7F5F0;
+  --t-muted: #A3A09A;
+  --t-accent: #FF6B7F;
   color-scheme: dark;
 }
 [data-theme="light"] {
-  --t-bg: #f3f1fb;
+  --t-bg: #F7F5F0;
   --t-panel: #ffffff;
-  --t-panel-2: #ece8fa;
-  --t-line: rgb(33 19 77 / 0.12);
-  --t-fg: #17123a;
-  --t-muted: #625b8a;
-  --t-accent: #5a2ee6;
+  --t-panel-2: #EDEAE3;
+  --t-line: rgb(17 17 17 / 0.12);
+  --t-fg: #111111;
+  --t-muted: #5E5A52;
+  --t-accent: #C4001F;
   color-scheme: light;
 }
 
@@ -85,17 +94,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
-.font-display { font-feature-settings: "ss01"; letter-spacing: -0.02em; }
+.font-display { letter-spacing: 0.005em; text-transform: none; }
+/* tv-titels: smal, zwaar, cursief */
+.title-xl { font-family: var(--font-display); font-weight: 900; font-style: italic; text-transform: uppercase; line-height: .86; letter-spacing: -0.005em; }
+.title-lg { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: .92; letter-spacing: .01em; }
+.label-caps { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; }
 .tabular { font-variant-numeric: tabular-nums; }
 .text-balance { text-wrap: balance; }
 .text-pretty { text-wrap: pretty; }
 
 /* focus zichtbaar voor toetsenbordgebruikers */
-:focus-visible { outline: 3px solid var(--color-cyan); outline-offset: 2px; border-radius: 10px; }
+:focus-visible { outline: 3px solid #F5C542; outline-offset: 2px; border-radius: 6px; }
 
 /* goud-tekst voor podium */
 .gold-text {
-  background: linear-gradient(100deg, #fff4c2 0%, #ffd344 35%, #ffb300 60%, #fff0a8 100%);
+  background: linear-gradient(100deg, #fff4c2 0%, #F5C542 35%, #d99a00 60%, #fff0a8 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: shimmer 6s linear infinite;
@@ -103,14 +116,36 @@ body {
 
 /* scrollbar */
 * { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent; }
-[data-theme="light"] * { scrollbar-color: rgb(33 19 77 / .25) transparent; }
+[data-theme="light"] * { scrollbar-color: rgb(17 17 17 / .25) transparent; }
 
 /* het podium en de presentatie gebruiken viewport-gebaseerde typografie */
 .stage { font-size: clamp(12px, 1.05vw, 64px); }
 @media (max-aspect-ratio: 4/3) { .stage { font-size: clamp(12px, 1.6vw, 64px); } }
+
+/* animaties beperkt of uit (instelling van de quizmaster of systeemvoorkeur) */
+[data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after { animation: none !important; transition-duration: 0.001ms !important; }
+[data-motion="reduced"] .fx-heavy { display: none !important; }
+
+/* V-vorm (Eindhovense lichtpijl) en diagonale banden */
+.v-cut { clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%); }
+.slash { clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%); }
+.slash-l { clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
+@keyframes sweep { 0%,100% { transform: rotate(var(--a0)); } 50% { transform: rotate(var(--a1)); } }
+@keyframes flicker { 0%, 100% { opacity: 1 } 92% { opacity: 1 } 93% { opacity: .4 } 94% { opacity: 1 } 97% { opacity: .7 } }
+@keyframes rise { from { transform: translateY(12%); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes pulse-red { 0%,100% { box-shadow: 0 0 0 0 rgba(230,0,38,.0) } 50% { box-shadow: 0 0 2.4em .4em rgba(230,0,38,.55) } }
+.neon-red { text-shadow: 0 0 .25em rgba(230,0,38,.9), 0 0 .9em rgba(230,0,38,.55); }
+.neon-white { text-shadow: 0 0 .2em rgba(255,255,255,.6), 0 0 .8em rgba(255,220,200,.35); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
 input[type="number"]::-webkit-inner-spin-button { opacity: .4; }
+
+@keyframes burst-ray {
+  0% { opacity: 0; transform: translateX(0) scaleX(.1); }
+  4% { opacity: 1; }
+  24% { opacity: .85; transform: translateX(1.6em) scaleX(1); }
+  36%, 100% { opacity: 0; transform: translateX(2.4em) scaleX(.6); }
+}

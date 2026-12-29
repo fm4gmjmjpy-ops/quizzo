@@ -207,7 +207,7 @@ export function rowsToRounds(rows: Partial<Row>[]): { rounds: Round[]; errors: s
     const title = String(row.ronde ?? "").trim() || "Ronde 1";
     let r = rounds.find((x) => x.title === title);
     if (!r) {
-      r = makeRound({ title, color: ["#7847FF", "#20DBFF", "#FF4081", "#FFD344", "#2EE59D", "#FF8A3D"][rounds.length % 6] });
+      r = makeRound({ title, color: ["#E60026", "#F7F5F0", "#FF3D5A", "#F5C542", "#2BD16B", "#FF7A1A"][rounds.length % 6] });
       rounds.push(r);
     }
     r.questions.push(question);

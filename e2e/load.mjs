@@ -36,7 +36,7 @@ dbox.state = (await ack(display, "display:hello", { code: session.code, key: ses
 
 console.log(`Belastingstest met ${N} teams`);
 let t0 = Date.now();
-const players = await Promise.all(Array.from({ length: N }, (_, i) => joinPlayer(session.code, `Team ${String(i + 1).padStart(2, "0")}`, ["rocket", "cat", "star", "zap"][i % 4])));
+const players = await Promise.all(Array.from({ length: N }, (_, i) => joinPlayer(session.code, `Team ${String(i + 1).padStart(2, "0")}`, ["rocket", "lichttoren", "star", "fatbike"][i % 4])));
 console.log(`  ✓ ${N} teams aangemeld in ${Date.now() - t0} ms`);
 await dbox.until((s) => s.teams.length === N, 10000);
 console.log(`  ✓ presentatiescherm ziet ${N} teams`);

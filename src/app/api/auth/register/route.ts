@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cookieHeader, createHost, hostCount, rateLimit, signHost } from "@/server/auth";
 import { handle, HttpError, isSecure, json } from "@/server/http";
-import { createDemoQuiz } from "@/server/demo";
+import { createPsmrQuiz } from "@/server/psmr";
 
 export const GET = handle(async () => {
   const n = await hostCount();
@@ -27,7 +27,7 @@ export const POST = handle(async (req: Request) => {
   }
   try {
     const host = await createHost(body.email, body.name, body.password);
-    await createDemoQuiz(host.id).catch((e) => console.error("[demo]", e));
+    await createPsmrQuiz(host.id).catch((e) => console.error("[psmr]", e));
     const token = await signHost(host);
     const res = json({ ok: true, host });
     res.headers.append("set-cookie", cookieHeader(token, isSecure(req)));

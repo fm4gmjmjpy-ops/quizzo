@@ -38,6 +38,8 @@ export function describeAnswer(q: Question, payload: any): string {
       return payload.x != null ? "Locatie aangewezen" : "";
     case "buzzer":
       return "Buzzer";
+    case "challenge":
+      return payload.join ? "Wij doen mee" : "Wij slaan over";
   }
 }
 

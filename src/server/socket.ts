@@ -355,7 +355,25 @@ async function runHostCommand(e: GameEngine, raw: unknown) {
       return e.createTiebreak(str(m.text, 600), v, str(m.unit, 30), Array.isArray(m.teamIds) ? m.teamIds.map((x: unknown) => str(x, 40)) : []);
     }
     case "media":
-      return e.media(m.action === "pause" ? "pause" : m.action === "restart" ? "restart" : "play");
+      return e.media(m.action === "pause" ? "pause" : m.action === "restart" ? "restart" : "play", m.segment === "reveal" ? "reveal" : m.segment === "question" ? "question" : undefined);
+    case "prev":
+      return e.prevQuestion();
+    case "av":
+      return e.setAv({ volume: m.volume === undefined ? undefined : Number(m.volume), muted: m.muted === undefined ? undefined : !!m.muted, motion: typeof m.motion === "string" ? m.motion : undefined });
+    case "tool":
+      return e.tool(str(m.op, 20), { index: m.index === undefined ? undefined : Number(m.index), value: m.value === undefined || m.value === null ? (m.value as null) : typeof m.value === "boolean" ? m.value : Number(m.value), teamId: m.teamId === undefined ? undefined : m.teamId ? str(m.teamId, 40) : null });
+    case "challengeJudge":
+      return e.challengeJudge(str(m.teamId, 40), ["passed", "failed", "skipped", "reset"].includes(m.result) ? m.result : "reset");
+    case "addTestTeams":
+      return e.addTestTeams(Number(m.count) || 8);
+    case "fakeAnswers":
+      return e.fakeAnswers();
+    case "clearTest":
+      return e.clearTestData();
+    case "addTeam":
+      return e.addTeam(str(m.name, 60), str(m.avatar, 30));
+    case "blockTeam":
+      return e.blockTeam(str(m.teamId, 40));
     case "hint":
       return e.nextHint();
     case "lock":

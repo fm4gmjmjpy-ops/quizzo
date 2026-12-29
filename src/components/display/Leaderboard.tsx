@@ -7,7 +7,7 @@ import type { LeaderRow } from "@/shared/game";
 import { AnimatedNumber, TeamAvatar } from "@/components/stage";
 import { cn } from "@/components/ui";
 
-const MEDAL = ["#FFD344", "#C9D3E6", "#E09A5F"];
+const MEDAL = ["#F5C542", "#C9D3E6", "#E09A5F"];
 
 export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subtitle, roundLabel }: { rows: LeaderRow[]; mode: "top5" | "top10" | "all"; page: number; title?: string; subtitle?: string; roundLabel?: string }) {
   const perPage = mode === "top5" ? 5 : 10;
@@ -46,8 +46,8 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
     <div className="flex size-full flex-col px-[5em] py-[3em]">
       <header className="mb-[1.6em] flex items-end justify-between">
         <div>
-          {roundLabel && <p className="text-[1.4em] font-semibold text-cyan">{roundLabel}</p>}
-          <h1 className="font-display text-[4.2em] font-extrabold leading-none">{title}</h1>
+          {roundLabel && <p className="label-caps mb-[0.3em] text-[1.3em] text-red">{roundLabel}</p>}
+          <h1 className="title-xl text-[4.6em] leading-none">{title}</h1>
           {subtitle && <p className="mt-[0.4em] text-[1.4em] text-white/60">{subtitle}</p>}
         </div>
         {pages > 1 && (
@@ -68,13 +68,13 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
               transition={{ layout: { type: "spring", stiffness: 140, damping: 22 } }}
               initial={{ opacity: 0, x: -40 }}
               animate={{ opacity: 1, x: 0 }}
-              className={cn("relative flex items-center gap-[1.2em] overflow-hidden rounded-[1.1em] px-[1.2em] ring-1", big ? "h-[5.6em]" : "h-[4.1em]", medal ? "ring-white/20" : "ring-white/10")}
+              className={cn("relative flex items-center gap-[1.2em] overflow-hidden px-[1.2em] ring-1", big ? "h-[5.6em]" : "h-[4.1em]", medal ? "ring-white/20" : "ring-white/[0.07]")}
               style={{
-                background: medal ? `linear-gradient(100deg, ${medal}33, rgba(19,22,61,.85) 55%)` : "rgba(19,22,61,.78)",
+                background: medal ? `linear-gradient(100deg, ${medal}30, rgba(36,36,36,.92) 45%)` : "rgba(36,36,36,.82)",
                 boxShadow: r.rank === 1 && phase === "new" ? `0 0 60px -10px ${MEDAL[0]}88` : undefined,
               }}
             >
-              {medal && <span className="absolute inset-y-0 left-0 w-[0.35em]" style={{ background: medal }} />}
+              <span className="absolute inset-y-0 left-0 w-[0.35em]" style={{ background: medal ?? "#E60026" }} />
               <span className={cn("font-display tabular w-[1.8em] text-center font-extrabold", big ? "text-[2.6em]" : "text-[2em]")} style={{ color: medal ?? "rgba(255,255,255,.7)" }}>
                 {showRank ? r.rank : r.prevRank}
               </span>
@@ -88,12 +88,12 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
               )}
               {phase === "new" && delta === 0 && r.prevRank !== null && <Minus className="size-[1.3em] text-white/30" />}
               {r.roundPoints !== 0 && (
-                <span className={cn("tabular rounded-full px-[0.6em] py-[0.15em] text-[1.25em] font-semibold", r.roundPoints > 0 ? "bg-cyan/15 text-cyan" : "bg-bad/15 text-bad")}>
+                <span className={cn("tabular rounded-full px-[0.6em] py-[0.15em] text-[1.25em] font-semibold", r.roundPoints > 0 ? "bg-white/10 text-offwhite" : "bg-bad/15 text-bad")}>
                   {r.roundPoints > 0 ? "+" : ""}
                   {new Intl.NumberFormat("nl-NL").format(r.roundPoints)}
                 </span>
               )}
-              <span className={cn("font-display w-[3.2em] text-right font-extrabold", big ? "text-[2.6em]" : "text-[2em]")}>
+              <span className={cn("title-xl tabular w-[3.2em] text-right", big ? "text-[2.8em]" : "text-[2.2em]")}>
                 {phase === "new" ? <AnimatedNumber value={r.total} duration={1.4} /> : <AnimatedNumber value={fromTotals[r.teamId] ?? r.total} duration={0.01} />}
               </span>
             </motion.li>

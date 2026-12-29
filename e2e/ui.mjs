@@ -114,7 +114,7 @@ watch(display, "display");
 await step("Presentatiescherm (1920×1080) toont lobby met QR en code", async () => {
   await display.goto(BASE + `/display/${code}?k=${displayKey}`);
   await display.getByRole("button", { name: /Presentatie starten/ }).click();
-  await display.getByText("Scan de QR-code om mee te spelen").waitFor();
+  await display.getByText(/Wachten op de deelnemers/i).waitFor();
   await display.waitForTimeout(800);
   await shot(display, "10-display-lobby-empty");
   await host.getByText("Scherm", { exact: true }).waitFor({ timeout: 8000 });
@@ -124,7 +124,7 @@ const phones = [];
 await step("Twee telefoons (iPhone en Android) doen mee", async () => {
   for (const [dev, name, avatar] of [
     ["iPhone 13", "De Kenners", "crown"],
-    ["Pixel 7", "Quizbeesten", "cat"],
+    ["Pixel 7", "Quizbeesten", "Fatbike"],
   ]) {
     const ctx = await browser.newContext({ ...devices[dev] });
     const p = await ctx.newPage();
@@ -184,7 +184,7 @@ await step("Timer starten (spatie), telefoons beantwoorden via de knoppen", asyn
 
 await step("Antwoorden sluiten, onthullen met R; telefoons tonen goed/fout", async () => {
   await host.getByRole("button", { name: "Antwoorden sluiten", exact: true }).click();
-  await display.getByText("Tijd is om!").waitFor({ timeout: 5000 });
+  await display.getByText(/Tijd is om!/i).waitFor({ timeout: 5000 });
   await shot(display, "23-display-time-up");
   await host.locator("body").click({ position: { x: 5, y: 300 } });
   await host.keyboard.press("r");

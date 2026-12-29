@@ -4,6 +4,6 @@ node_modules
 .env.local
 uploads
 test-results
-e2e/screenshots/*.png
+e2e/screenshots/
 *.tsbuildinfo
 next-env.d.ts

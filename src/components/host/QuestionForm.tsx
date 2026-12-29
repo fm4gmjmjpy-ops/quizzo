@@ -11,6 +11,12 @@ import {
   QUESTION_TYPES,
   QUESTION_TYPE_HELP,
   QUESTION_TYPE_LABELS,
+  QUESTION_FORMATS,
+  QUESTION_FORMAT_LABELS,
+  REVEAL_STYLES,
+  REVEAL_STYLE_LABELS,
+  CHALLENGE_TOOLS,
+  CHALLENGE_TOOL_LABELS,
   TIME_PRESETS,
   makeQuestion,
   newId,
@@ -154,7 +160,7 @@ export function QuestionForm({
               <option value="none">Normale vraag</option>
               <option value="bonus">Bonusvraag</option>
               <option value="bomb">Bomvraag (dubbele punten)</option>
-              {q.type !== "buzzer" && <option value="wager">Alles-of-niets (teams zetten punten in)</option>}
+              {q.special === "wager" && <option value="wager">Alles-of-niets (uitgeschakeld in deze quiz)</option>}
             </Select>
           </Field>
         </div>
@@ -177,6 +183,8 @@ export function QuestionForm({
         </Field>
       </Section>
 
+      <PresentationFields q={q} patch={patch} />
+
       <Section title="Notities voor de quizmaster" defaultOpen={!!q.notes}>
         <Textarea value={q.notes} maxLength={2000} onChange={(e) => patch({ notes: e.target.value })} placeholder="Alleen zichtbaar in jouw regiepaneel, nooit voor spelers." />
       </Section>
@@ -185,6 +193,138 @@ export function QuestionForm({
 }
 
 /* ------------------------------------------------------------------ */
+
+function PresentationFields({ q, patch }: { q: Question; patch: Patch }) {
+  const c = q.challenge;
+  const setC = (p: Partial<NonNullable<Question["challenge"]>>) => c && patch({ challenge: { ...c, ...p } });
+  const rev = q.review ?? { title: "", stars: 1, author: "Anonieme bezoeker", date: "", text: "", disclaimer: "Satirische quizreview, geschreven voor deze quiz: geen echte online recensie." };
+  const num = (v: number | null, on: (n: number | null) => void, label: string) => (
+    <Field label={label}>
+      <NumberInput value={v} onChange={on} />
+    </Field>
+  );
+  return (
+    <>
+      {q.type === "challenge" && c && (
+        <Section title="Challenge" defaultOpen>
+          <div className="grid gap-4">
+            <Field label="Succescriterium" hint="Zichtbaar op het grote scherm.">
+              <Textarea value={c.criteria} maxLength={600} onChange={(e) => setC({ criteria: e.target.value })} />
+            </Field>
+            <Field label="Benodigdheden">
+              <Input value={c.materials} maxLength={300} onChange={(e) => setC({ materials: e.target.value })} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Punten bij geslaagd">
+                <Input type="number" min={0} max={10} value={q.points} onChange={(e) => patch({ points: clampNum(e.target.value, 0, 10, 2) })} />
+              </Field>
+              <Field label="Strafpunten bij mislukt">
+                <Input type="number" min={0} max={10} value={q.penalty} onChange={(e) => patch({ penalty: clampNum(e.target.value, 0, 10, 1) })} />
+              </Field>
+              <Field label="Hulpmiddel">
+                <Select value={c.tool} onChange={(e) => setC({ tool: e.target.value as any })}>
+                  {CHALLENGE_TOOLS.map((t) => (
+                    <option key={t} value={t}>
+                      {CHALLENGE_TOOL_LABELS[t]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            {(c.tool === "stopwatch" || c.tool === "length") && (
+              <div className="grid gap-4 sm:grid-cols-4">
+                {num(c.target, (n) => setC({ target: n }), "Doel")}
+                {num(c.min, (n) => setC({ min: n }), "Minimaal")}
+                {num(c.max, (n) => setC({ max: n }), "Maximaal")}
+                <Field label="Eenheid">
+                  <Input value={c.unit} maxLength={10} onChange={(e) => setC({ unit: e.target.value })} />
+                </Field>
+              </div>
+            )}
+            {(c.tool === "judges" || c.tool === "attempts") && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={c.tool === "judges" ? "Aantal onderdelen" : "Aantal pogingen"}>
+                  <Input type="number" min={1} max={10} value={c.count} onChange={(e) => setC({ count: clampInt(e.target.value, 1, 10, 3) })} />
+                </Field>
+                {c.tool === "judges" && (
+                  <Field label="Nodig om te slagen">
+                    <Input type="number" min={1} max={10} value={c.needed} onChange={(e) => setC({ needed: clampInt(e.target.value, 1, 10, 1) })} />
+                  </Field>
+                )}
+              </div>
+            )}
+            {c.tool === "counter" && <div className="grid gap-4 sm:grid-cols-2">{num(c.target, (n) => setC({ target: n }), "Doel (aantal)")}</div>}
+            {(c.tool === "counter" || c.tool === "judges") && (
+              <Field label="Lijst voor de quizmaster" hint="Eén item per regel. Bij de teller wordt de lijst pas getoond na de beoordeling.">
+                <Textarea value={c.list.join("\n")} onChange={(e) => setC({ list: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })} />
+              </Field>
+            )}
+          </div>
+        </Section>
+      )}
+      <Section title="Presentatie" defaultOpen={q.format !== "standard" || q.revealStyle !== "none"}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Vraagweergave">
+            <Select value={q.format} onChange={(e) => patch({ format: e.target.value as any, review: e.target.value === "review" ? rev : q.review })}>
+              {QUESTION_FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {QUESTION_FORMAT_LABELS[f]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Onthullingsstijl">
+            <Select value={q.revealStyle} onChange={(e) => patch({ revealStyle: e.target.value as any })}>
+              {REVEAL_STYLES.map((f) => (
+                <option key={f} value={f}>
+                  {REVEAL_STYLE_LABELS[f]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        {q.format === "review" && (
+          <div className="mt-4 grid gap-4">
+            <Field label="Reviewtekst" hint="Zelfgeschreven en satirisch. Noem de locatie niet als die het antwoord weggeeft.">
+              <Textarea value={rev.text} maxLength={600} onChange={(e) => patch({ review: { ...rev, text: e.target.value } })} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Locatie (pas zichtbaar bij onthulling)">
+                <Input value={rev.title} onChange={(e) => patch({ review: { ...rev, title: e.target.value } })} />
+              </Field>
+              <Field label="Reviewer">
+                <Input value={rev.author} onChange={(e) => patch({ review: { ...rev, author: e.target.value } })} />
+              </Field>
+              <Field label="Sterren">
+                <Input type="number" min={1} max={5} value={rev.stars} onChange={(e) => patch({ review: { ...rev, stars: clampInt(e.target.value, 1, 5, 1) } })} />
+              </Field>
+            </div>
+          </div>
+        )}
+        {(q.revealStyle === "timeline" || q.revealExtra.length > 0) && (
+          <div className="mt-4">
+            <span className="mb-1.5 block text-sm font-medium">Extra regels bij onthulling (label – waarde)</span>
+            {q.revealExtra.map((x, i) => (
+              <div key={i} className="mb-2 flex gap-2">
+                <Input value={x.label} onChange={(e) => patch({ revealExtra: q.revealExtra.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)) })} placeholder="Label" />
+                <Input value={x.value} onChange={(e) => patch({ revealExtra: q.revealExtra.map((y, j) => (j === i ? { ...y, value: e.target.value } : y)) })} placeholder="Waarde" />
+                <Button size="sm" variant="ghost" onClick={() => patch({ revealExtra: q.revealExtra.filter((_, j) => j !== i) })} aria-label="Regel verwijderen">
+                  <X className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <Button size="sm" onClick={() => patch({ revealExtra: [...q.revealExtra, { label: "", value: "" }] })} icon={<Plus className="size-4" />}>
+              Regel toevoegen
+            </Button>
+          </div>
+        )}
+        {q.format === "video" && (
+          <p className="mt-3 text-xs text-muted">Upload de video en stel het vraagdeel en de onthulling in op de pagina Voorbereiding.</p>
+        )}
+      </Section>
+    </>
+  );
+}
 
 function TypeFields({ q, patch, sol }: { q: Question; patch: Patch; sol: (p: Partial<Question["solution"]>) => void }) {
   const s = q.solution;

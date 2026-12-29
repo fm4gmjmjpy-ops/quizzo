@@ -30,6 +30,7 @@ import {
 import { Badge, Button, Field, Input, Modal, Toggle, cn } from "@/components/ui";
 import { WRAPPED_KEYS } from "@/shared/game";
 import { useLive } from "./ctx";
+import { ChallengeControls } from "./ChallengeControls";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -107,7 +108,11 @@ export function PhaseControls() {
     );
   }
 
-  if ((p === "QUESTION_PREVIEW" || isActive) && hasMedia) {
+  if (q?.type === "challenge" && (p === "QUESTION_PREVIEW" || isActive || isClosed || isRevealed)) {
+    groups.push(<ChallengeControls key="challenge" />);
+  }
+
+  if ((p === "QUESTION_PREVIEW" || isActive || isClosed || isRevealed) && hasMedia) {
     groups.push(
       <Group key="media" title={v.question?.video ? "Video" : "Audio"}>
         <Button onClick={() => send({ type: "media", action: "play" })} icon={<Play className="size-4" />}>
@@ -119,6 +124,11 @@ export function PhaseControls() {
         <Button onClick={() => send({ type: "media", action: "restart" })} icon={<RotateCcw className="size-4" />}>
           Opnieuw
         </Button>
+        {v.question?.clip?.revealStart != null && (
+          <Button onClick={() => send({ type: "media", action: "play", segment: "reveal" })} icon={<Eye className="size-4" />}>
+            Onthulfragment
+          </Button>
+        )}
       </Group>,
     );
   }
@@ -349,6 +359,9 @@ function QuickActions({ onBreak }: { onBreak: () => void }) {
   if (done || p === "LOBBY") return null;
   return (
     <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+      <Button size="sm" variant="ghost" onClick={() => send({ type: "prev" }, { confirm: { title: "Terug naar de vorige vraag?", message: "Antwoorden en beoordelingen blijven bewaard.", confirmLabel: "Terug" } })} icon={<ChevronLeft className="size-4" />} kbd="←">
+        Vorige vraag
+      </Button>
       {p !== "LEADERBOARD" && (
         <Button size="sm" variant="ghost" disabled={midQuestion} onClick={() => send({ type: "leaderboard" })} icon={<BarChart3 className="size-4" />} kbd="S">
           Tussenstand

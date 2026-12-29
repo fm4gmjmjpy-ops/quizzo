@@ -16,6 +16,7 @@ import {
   Radio,
   Trash2,
   Upload,
+  Sparkles,
 } from "lucide-react";
 import { HostShell } from "@/components/host/HostShell";
 import { Badge, Button, EmptyState, Field, Input, Modal, Panel, Spinner, cn, useConfirm, useToast } from "@/components/ui";
@@ -74,6 +75,17 @@ export default function Dashboard({ hostName }: { hostName: string }) {
     try {
       const r = await api<{ id: string }>("/api/quizzes", { method: "POST", json: { title: "Nieuwe quiz" } });
       router.push(`/host/quiz/${r.id}`);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      setBusy(null);
+    }
+  };
+
+  const createPsmr = async () => {
+    setBusy("psmr");
+    try {
+      const r = await api<{ id: string }>("/api/quizzes/psmr", { method: "POST" });
+      router.push(`/host/quiz/${r.id}/voorbereiding`);
     } catch (e) {
       toast((e as Error).message, "bad");
       setBusy(null);
@@ -185,6 +197,9 @@ export default function Dashboard({ hostName }: { hostName: string }) {
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setImportOpen(true)} icon={<Upload className="size-4" />}>
             Importeren
+          </Button>
+          <Button onClick={createPsmr} loading={busy === "psmr"} icon={<Sparkles className="size-4" />}>
+            PSMR-quiz 2026 laden
           </Button>
           <Button variant="primary" onClick={create} loading={busy === "new"} icon={<Plus className="size-4" />}>
             Nieuwe quiz

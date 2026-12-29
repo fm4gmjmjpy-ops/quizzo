@@ -65,3 +65,45 @@ Dit bestand houdt bij wat werkt, wat nog moet en welke tests echt zijn uitgevoer
 
 - Deployment door de eigenaar volgens README stap 2–4.
 - Eén keer testen op een echte iPhone en Android-telefoon over mobiel internet.
+
+
+---
+
+# PSMR-editie (december 2026)
+
+## Gebouwd
+
+- Datamodel: challenge-type (+2/−1/0), vraagweergaven (video/AI-beeld/review), onthullingsstijlen (tijdlijn, RGB, prijs, schaal), videofragmenten (vraag- en onthuldeel), voorbereidingsgegevens per vraag (bron, verificatie, benodigde media, zoekterm, prompt, uitschakelen).
+- Huisstijl: rood/gebroken wit/antraciet, Barlow Condensed + Inter, V-vormen, skyline (Lichttoren, Evoluon, Strijp-S, Catharinakerk), vuurwerk; tijdelijk woordmerk (niet officieel).
+- Presentatiescherm: opening (overslaanbaar, geen geluid), lobby ‘Wachten op de deelnemers’, unieke ronde-intro’s per thema, timer met waarschuwing (10 s goud, 5 s rood) en ‘TIJD IS OM!’, reviewkaart, tijdlijn, RGB-menging, prijsteller en schattingsschaal, challenge-scherm met blinde stopwatch/jury/teller/pogingen/lengte, ‘Even pauze’, 3-2-1 + ‘De winnaars van Huize PSMR 2026’, voorladen van media.
+- Quizinhoud: alle 62 onderdelen, bronnen en verificatiestatus, 14 generatieprompts (`generation-prompts/`).
+- Regiepaneel: challenge-beoordeling met hulpmiddelen en voorstel, vorige vraag, onthulfragment, live volume/dempen/animaties, team toevoegen/blokkeren, testmodus, sneltoetsen ← Enter L P ? met overzicht.
+- Voorbereiding: statussen, x/62 gereed, filters, uploads, kopieer prompt/zoekterm, videotrimmer, uitschakelen.
+- Telefoon: ‘Wij doen mee’ / ‘Wij slaan over’, Eindhoven-avatars met labels.
+
+## Tests (daadwerkelijk uitgevoerd, lokaal tegen productiebuild)
+
+| Test | Resultaat |
+|---|---|
+| `tsc --noEmit` | schoon |
+| `next build` | geslaagd |
+| `vitest` (o.a. 62 onderdelen / 68 punten, challenge-score, validatie) | 47/47 |
+| `e2e/flow.mjs` | 30/30 |
+| `e2e/mechanics.mjs` | 12/12 |
+| `e2e/load.mjs` (60 teams) | geslaagd, mediaan 11 ms, p95 17 ms |
+| `e2e/ui.mjs` (Playwright, 2 telefoons) | 18/18, geen JS-fouten |
+| `e2e/psmr.mjs` (Playwright: volledige PSMR-quiz, 62 onderdelen, 8 teams, alle challenge-hulpmiddelen) | 9/9; publieke eindstand = volledige stand; +12/−6/0 klopt |
+
+Niet opnieuw gedraaid: `e2e/traditional.mjs` (herstart de server zelf) en `e2e/viewports.mjs`. Geen echte iPhone/Safari.
+
+## Problemen gevonden met screenshots en opgelost
+
+- Tijdlijnlabels liepen door de rode lijn → lijn nu door het midden van de ruitjes.
+- ‘TIJD IS OM!’ bleef staan en bedekte de stopwatch → verdwijnt na 2,6 s, niet bij challenges.
+- Timerring overlapte het challengepaneel → aftelling staat nu in het keuzepaneel.
+- Klassement had nog blauwe rijen → antraciet met rode/medaillestreep.
+- Dubbele bevestigingstekst op de telefoon bij challenges.
+
+## Nog te doen door de organisator
+
+Zie `docs/PSMR.md`: 8 video’s, 8 AI-beelden, 6 echte foto’s uploaden; R2-uitspraken, R5.1-prijs, R7.5 en de landenlijst van R8.4 controleren.
