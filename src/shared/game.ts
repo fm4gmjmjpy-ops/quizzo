@@ -14,6 +14,7 @@ export const PHASES = [
   "ANSWER_REVEAL",
   "ANSWER_DISTRIBUTION",
   "ROUND_END",
+  "ADJES",
   "LEADERBOARD",
   "BREAK",
   "WHEEL",
@@ -37,7 +38,8 @@ export const PHASE_LABELS: Record<Phase, string> = {
   REVIEW: "Nakijken",
   ANSWER_REVEAL: "Antwoord onthuld",
   ANSWER_DISTRIBUTION: "Antwoordverdeling",
-  ROUND_END: "Einde ronde",
+  ROUND_END: "Rondeklassement",
+  ADJES: "De Adjes-afrekening",
   LEADERBOARD: "Tussenstand",
   BREAK: "Pauze",
   WHEEL: "Rad van fortuin",
@@ -47,7 +49,7 @@ export const PHASE_LABELS: Record<Phase, string> = {
   WRAPPED: "Terugblik",
 };
 
-const ANY_CALM: Phase[] = ["LEADERBOARD", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "ROUND_INTRO", "QUESTION_PREVIEW", "ROUND_END", "ANSWER_REVEAL"];
+const ANY_CALM: Phase[] = ["LEADERBOARD", "ADJES", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "ROUND_INTRO", "QUESTION_PREVIEW", "ROUND_END", "ANSWER_REVEAL"];
 
 /** Toegestane overgangen tussen spelstatussen */
 export const TRANSITIONS: Record<Phase, Phase[]> = {
@@ -63,8 +65,9 @@ export const TRANSITIONS: Record<Phase, Phase[]> = {
   REVIEW: ["ANSWER_REVEAL", "QUESTION_CLOSED", "QUESTION_PREVIEW", "QUESTION_ACTIVE", "ROUND_END", "LEADERBOARD", "FINISHED", "COUNTDOWN", "ROUND_INTRO", "FINAL_INTRO"],
   ANSWER_REVEAL: ["ANSWER_DISTRIBUTION", "ANSWER_REVEAL", "QUESTION_PREVIEW", "ROUND_END", "LEADERBOARD", "BREAK", "ROUND_INTRO", "FINAL_INTRO", "FINISHED", "QUESTION_ACTIVE", "COUNTDOWN", "WHEEL"],
   ANSWER_DISTRIBUTION: ["ANSWER_REVEAL", "QUESTION_PREVIEW", "ROUND_END", "LEADERBOARD", "BREAK", "ROUND_INTRO", "FINAL_INTRO", "FINISHED", "WHEEL"],
-  ROUND_END: ["ANSWER_REVEAL", "LEADERBOARD", "ROUND_INTRO", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "QUESTION_PREVIEW"],
-  LEADERBOARD: ["ROUND_INTRO", "QUESTION_PREVIEW", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "ROUND_END", "ANSWER_REVEAL", "LEADERBOARD"],
+  ROUND_END: ["ANSWER_REVEAL", "ADJES", "LEADERBOARD", "ROUND_INTRO", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "QUESTION_PREVIEW"],
+  ADJES: ["LEADERBOARD", "ROUND_INTRO", "ROUND_END", "BREAK", "FINAL_INTRO", "FINISHED", "ADJES", "QUESTION_PREVIEW"],
+  LEADERBOARD: ["ADJES", "ROUND_INTRO", "QUESTION_PREVIEW", "BREAK", "WHEEL", "FINAL_INTRO", "FINISHED", "ROUND_END", "ANSWER_REVEAL", "LEADERBOARD"],
   BREAK: [...ANY_CALM, "QUIZ_INTRO", "LOBBY", "TEAMS_PARADE", "QUESTION_CLOSED", "ANSWER_DISTRIBUTION", "REVIEW"],
   WHEEL: [...ANY_CALM, "QUESTION_CLOSED"],
   FINAL_INTRO: ["FINAL_PODIUM", "LEADERBOARD", "ROUND_INTRO", "QUESTION_PREVIEW", "FINISHED"],
@@ -124,6 +127,48 @@ export interface ToolState {
   revealed: boolean;
   seq: number;
 }
+
+/** De Adjes-afrekening: ludieke, vrijwillige feestopdrachten na een ronde (los van de punten) */
+export interface AdjesAssignment {
+  id: string;
+  to: string;
+  /** null = opdracht omdat het team laagst scoorde in de ronde */
+  from: string | null;
+  /** null = vrije keuze (slok, alcoholvrij of alternatief); anders index in ADJE_ALTERNATIVES */
+  task: number | null;
+  cancelled: boolean;
+}
+
+export interface AdjesState {
+  roundId: string;
+  roundNumber: number;
+  /** 0 intro · 1 verliezers · 2 winners kiezen · 3 eindscherm */
+  step: number;
+  winners: string[];
+  losers: string[];
+  /** rondepunten per team (alleen tonen als de stand niet geheim is) */
+  points: Record<string, number>;
+  assignments: AdjesAssignment[];
+  /** gelijke stand op een grens: de quizmaster moet kiezen */
+  tie: boolean;
+  /** minder dan vier teams: de quizmaster bepaalt zelf */
+  few: boolean;
+  lastPick: { from: string; to: string; at: number } | null;
+  spin: { assignmentId: string; index: number; at: number } | null;
+}
+
+export const ADJE_ALTERNATIVES = [
+  "Zing het refrein van een Brabants feestnummer",
+  "Doe een polonaise rond de tafel",
+  "Imiteer tien seconden de quizmaster",
+  "Breng een toost uit op Huize PSMR",
+  "Deel je slechtste goede voornemen voor 2027",
+  "Tien squats voor de eer van het team",
+  "Geef het team dat jullie koos een overdreven compliment",
+  "Houd een dramatische dankspeech alsof je een prijs wint",
+] as const;
+
+export const ADJE_FREE_CHOICE = "Een slok naar keuze, iets alcoholvrijs of een alternatieve opdracht";
 
 export interface GameState {
   phase: Phase;
@@ -185,6 +230,9 @@ export interface GameState {
   fifty: Record<string, Record<string, string[]>>;
   /** alles-of-niets inzet per team per vraag */
   wagers: Record<string, Record<string, number>>;
+  adjes: AdjesState | null;
+  /** rondes waarvoor de Adjes-afrekening al is gedaan of overgeslagen */
+  adjesDone: string[];
 }
 
 export function initialState(): GameState {
@@ -230,6 +278,8 @@ export function initialState(): GameState {
     roundCloseAt: null,
     fifty: {},
     wagers: {},
+    adjes: null,
+    adjesDone: [],
   };
 }
 
@@ -391,6 +441,11 @@ export interface PublicView {
   preload: string[];
   volume: number;
   motion: "full" | "reduced" | "off";
+  /** teams die bij de huidige vraag al hebben geantwoord (alleen wie, nooit wat) */
+  answeredIds: string[];
+  adjes: (AdjesState & { secret: boolean }) | null;
+  /** rondepunten van de huidige ronde (voor het rondeklassement) */
+  roundRanking: { teamId: string; name: string; avatar: string; points: number; rank: number }[] | null;
 }
 
 export interface PlayerAnswerInfo {

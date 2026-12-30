@@ -106,4 +106,64 @@ Niet opnieuw gedraaid: `e2e/traditional.mjs` (herstart de server zelf) en `e2e/v
 
 ## Nog te doen door de organisator
 
-Zie `docs/PSMR.md`: 8 video’s, 8 AI-beelden, 6 echte foto’s uploaden; R2-uitspraken, R5.1-prijs, R7.5 en de landenlijst van R8.4 controleren.
+Zie `docs/PSMR.md`: 8 video’s en 6 echte foto’s uploaden (de 14 AI-beelden zitten erin); R2-uitspraken, R5.1-prijs, R7.5 en de landenlijst van R8.4 controleren.
+
+# Show-update (30 december 2026)
+
+## Gebouwd
+
+- **14 AI-beelden** (R4 en R8) zitten in de PSMR-quiz.
+  - Ze staan onder neutrale namen en worden voorgeladen.
+  - Hollywood krijgt een bioscoopweergave: het beeld wordt nooit bijgesneden, met gordijnen, letterbox en een première-onthulling.
+  - Bij de challenges staat het beeld in de vrije linkerkolom.
+  - Oude kopieën vullen ze aan met de knop *Beelden in de quiz zetten*.
+- **Bediening op het tv-scherm** met toetsen en een muisbalk.
+  - Dit werkt alleen in een browser waarin de quizmaster is ingelogd. Het scherm stuurt `display:cmd`, dat dezelfde centrale serverstatus gebruikt.
+- **De Adjes-afrekening:**
+  - in de engine (fase `ADJES`);
+  - op het tv-scherm: intro met zwaailichten, verliezers, winnaars, ‘heeft gekozen voor’, rad, afrekening;
+  - op de telefoon: kiezen en de opdracht zien;
+  - in het regiepaneel.
+- **Rondeklassement en algemene tussenstand** met bewegende scorebalken.
+- **Nieuwe opening:** ‘Huize PSMR presenteert / De grote Oud & Nieuw pubquiz / 2026 / Eindhoven’.
+- **Winnaarstitel:** ‘De onbetwiste kampioenen van Huize PSMR 2026’, met bekers en vuurwerk.
+- **Rondesferen** per thema, een levendige skyline met fietsers en een discobal, oplopende opbouw van de vraag en de live-avatars van de antwoorders.
+- **Timer:** oranje vanaf 10 s, rood en pulserend vanaf 5 s.
+- **Grappige teksten** bij goed, fout, tijd om, geslaagd en mislukt.
+- **Geluiden:** sirene, fanfare, applaus en publiek. Alles is gesynthetiseerd en eigen werk; lange geluiden overlappen niet.
+
+## Tests (daadwerkelijk uitgevoerd, lokaal tegen de productiebuild)
+
+| Test | Resultaat |
+|---|---|
+| `tsc --noEmit` | schoon |
+| vitest | 47/47 |
+| e2e/flow.mjs | 30/30 |
+| e2e/mechanics.mjs | 12/12 |
+| e2e/load.mjs | geslaagd |
+| e2e/ui.mjs | 18/18 |
+| e2e/psmr.mjs | 9/9 |
+| e2e/show.mjs (nieuw) | 15/15 |
+
+`e2e/psmr.mjs` speelt alle 62 onderdelen inclusief de Adjes door en controleert:
+- de challengescores +2/−1/0;
+- dat de beelden op het scherm echt laden (naturalWidth ≥ 1600);
+- dat alt-teksten leeg zijn.
+
+`e2e/show.mjs` controleert:
+- de 14 beelden (HTTP 200, webp, 1672×941, geen antwoord in de URL);
+- twee schermen tegelijk, waarvan alleen het ingelogde scherm bedienbaar is;
+- de muisbalk, die verschijnt en verdwijnt;
+- de toetsen →, ←, spatie, Enter met bevestiging, R, L en P;
+- gelijke stand, overlap geweigerd, te vroeg kiezen geweigerd, kiezen op de telefoon met het ‘heeft gekozen voor’-scherm, dubbel kiezen geweigerd;
+- rad, alternatieve opdracht en annuleren, met punten die gelijk blijven;
+- automatische winnaars en verliezers op rondepunten (7/3/0/0);
+- drie teams: één winnaar en één verliezer, met een melding;
+- het regiepaneel.
+
+## Niet (volledig) getest
+
+- **Volledig scherm:** headless Chromium weigert de Fullscreen API (`document.fullscreenElement` bleef leeg). De toetsen werken, maar echt volledig scherm moet op de echte laptop of tv worden gecontroleerd.
+- **Geluid:** in de tests niet hoorbaar gecontroleerd.
+- **Echte telefoons:** alleen een geëmuleerde iPhone 13.
+- **60 FPS:** niet gemeten. De animaties gebruiken alleen transform en opacity; bij *beperkt* vallen de zware lagen weg, bij *uit* alle sfeerlagen.

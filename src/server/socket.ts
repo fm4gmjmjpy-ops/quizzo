@@ -122,10 +122,24 @@ export function attachSocketHandlers(io: IOServer) {
         if (!e.baseUrl) e.baseUrl = baseUrlFrom(socket);
         socket.join(`s:${e.id}:display`);
         e.displayConnected(socket.id);
-        ack({ ok: true, state: e.publicView() });
+        // bediening vanaf het presentatiescherm: alleen als de eigen quizmaster in deze browser is ingelogd
+        const host = await verifyHostToken(parseCookies(socket.handshake.headers.cookie)[AUTH_COOKIE]).catch(() => null);
+        data.hostId = host && host.id === e.hostId ? host.id : undefined;
+        ack({ ok: true, state: e.publicView(), canControl: !!data.hostId });
       } catch (err) {
         ack(errMsg(err));
       }
+    });
+
+    socket.on("display:cmd", (msg: any, ackRaw: unknown) => {
+      const ack = safeAck(ackRaw);
+      if (data.role !== "display" || !data.hostId) return ack({ ok: false, error: "Log in als quizmaster in deze browser om vanaf het scherm te bedienen." });
+      if (!allow(socket)) return ack({ ok: false, error: "Rustig aan." });
+      // dezelfde centrale opdrachten als het regiepaneel: één gedeelde spelstatus
+      void withEngine(async (e) => {
+        if (e.hostId !== data.hostId) throw new CommandError("Geen toegang.");
+        return runHostCommand(e, msg ?? {});
+      }, ack);
     });
 
     socket.on("display:status", (msg: any) => {
@@ -243,6 +257,7 @@ export function attachSocketHandlers(io: IOServer) {
     playerCmd("player:wager", (e, t, m) => ({ wager: e.setWager(t, String(m.questionId), Number(m.amount)) }));
     playerCmd("player:joker", (e, t, m) => e.setJoker(t, String(m.roundId)));
     playerCmd("player:fifty", (e, t, m) => e.useFifty(t, String(m.questionId)));
+    playerCmd("player:adjesPick", (e, t, m) => e.adjesPick(t, String(m.to ?? "")));
     playerCmd("player:react", (e, t, m) => e.react(t, String(m.emoji)));
     playerCmd("player:photo", async (e, t, m) => {
       if (!e.settings.mechanics.teamPhotos) throw new CommandError("Teamfoto's staan uit in deze quiz.");
@@ -358,6 +373,18 @@ async function runHostCommand(e: GameEngine, raw: unknown) {
       return e.media(m.action === "pause" ? "pause" : m.action === "restart" ? "restart" : "play", m.segment === "reveal" ? "reveal" : m.segment === "question" ? "question" : undefined);
     case "prev":
       return e.prevQuestion();
+    case "adjes":
+      return e.adjesCmd({
+        op: str(m.op, 20),
+        delta: m.delta === undefined ? undefined : Number(m.delta),
+        winners: Array.isArray(m.winners) ? m.winners.map((x: unknown) => str(x, 40)) : undefined,
+        losers: Array.isArray(m.losers) ? m.losers.map((x: unknown) => str(x, 40)) : undefined,
+        from: m.from === undefined ? undefined : str(m.from, 40),
+        to: m.to === undefined ? undefined : str(m.to, 40),
+        id: m.id === undefined ? undefined : str(m.id, 40),
+        cancelled: m.cancelled === undefined ? undefined : !!m.cancelled,
+        task: m.task === undefined ? undefined : m.task === null ? null : Number(m.task),
+      });
     case "av":
       return e.setAv({ volume: m.volume === undefined ? undefined : Number(m.volume), muted: m.muted === undefined ? undefined : !!m.muted, motion: typeof m.motion === "string" ? m.motion : undefined });
     case "tool":

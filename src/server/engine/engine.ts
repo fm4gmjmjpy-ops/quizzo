@@ -16,6 +16,8 @@ import {
   type PublicView,
   type RevealInfo,
   type PlayerResult,
+  type AdjesState,
+  ADJE_ALTERNATIVES,
 } from "@/shared/game";
 import { AVATARS, QuestionSchema, displayAnswerOf, effectiveTime, normalizeQuestion, REACTIONS, type Question } from "@/shared/quiz";
 import { normalizeText, parseNumber } from "@/shared/normalize";
@@ -39,6 +41,7 @@ export const ANSWER_GRACE_MS = 350;
 const UNDO_LIMIT = 30;
 const COUNTDOWN_MS = 3200;
 
+const newId = () => crypto.randomUUID().slice(0, 8);
 export const mediaUrl = (id: string | null | undefined) => (id ? `/api/media/${id}` : null);
 
 export class CommandError extends Error {
@@ -625,6 +628,14 @@ export class GameEngine {
         if (best > 0) roundWinners = this.activeTeams().filter((t) => (per[t.id]?.[r.id] ?? 0) === best).map((t) => ({ teamId: t.id, name: t.name, points: best }));
       }
     }
+    let roundRanking: PublicView["roundRanking"] = null;
+    if (st.phase === "ROUND_END" && r && !hidden && !r.tiebreak && r.questions.every((x) => st.revealed.includes(x.id) || st.skipped.includes(x.id))) {
+      const per = this.scores(true).perRound;
+      const rows = this.activeTeams().map((t) => ({ teamId: t.id, name: t.name, avatar: t.avatar, points: per[t.id]?.[r.id] ?? 0, rank: 0 }));
+      rows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, "nl"));
+      rows.forEach((row, i) => (row.rank = i > 0 && rows[i - 1].points === row.points ? rows[i - 1].rank : i + 1));
+      roundRanking = rows;
+    }
     let wrapped = null;
     if (st.phase === "WRAPPED" || st.phase === "FINISHED") wrapped = this.wrapped();
     return {
@@ -693,6 +704,9 @@ export class GameEngine {
       preload: this.preloadList(),
       volume: this.state.av ? (this.state.av.muted ? 0 : this.state.av.volume) : this.settings.volume ?? 70,
       motion: this.state.av?.motion ?? this.settings.motion ?? "full",
+      answeredIds: qn && ["QUESTION_ACTIVE", "QUESTION_PAUSED", "QUESTION_CLOSED"].includes(st.phase) ? this.currentAnswers(qn.id).filter((a) => eligible.includes(a.team_id)).map((a) => a.team_id) : [],
+      adjes: st.phase === "ADJES" && st.adjes ? { ...st.adjes, secret: hidden, points: hidden ? {} : st.adjes.points } : null,
+      roundRanking,
     };
   }
 
@@ -1049,8 +1063,14 @@ export class GameEngine {
       case "WHEEL": {
         const ret = st.returnTo;
         if (ret && st.phase !== "LEADERBOARD") return { label: "Terug naar de quiz", action: "return", run: () => this.returnFromOverlay() };
-        if (ret && st.phase === "LEADERBOARD" && ret !== "ROUND_END") return { label: "Terug naar de quiz", action: "return", run: () => this.returnFromOverlay() };
+        if (ret && st.phase === "LEADERBOARD" && ret !== "ROUND_END" && ret !== "ADJES") return { label: "Terug naar de quiz", action: "return", run: () => this.returnFromOverlay() };
         return this.planAfterRound(true);
+      }
+      case "ADJES": {
+        const step = st.adjes?.step ?? 3;
+        if (step < 3) return { label: ["Rondeverliezers tonen", "Rondewinnaars laten kiezen", "Afrekening tonen"][step], action: "adjesStep", run: () => this.adjesCmd({ op: "step", delta: 1 }) };
+        const after = this.planAfterRound(false, true);
+        return { label: after.label, action: after.action, run: () => { this.finishAdjes(); after.run(); } };
       }
       case "FINAL_INTRO":
         return { label: "Derde plaats onthullen", action: "podium", run: () => this.podiumNext() };
@@ -1103,15 +1123,162 @@ export class GameEngine {
     return { label: "Onthulling afronden", action: "reviewDone", run: () => this.finishReview() };
   }
 
-  private planAfterRound(fromOverlay = false): { label: string; action: string; run: () => void } {
+  private planAfterRound(fromOverlay = false, fromAdjes = false): { label: string; action: string; run: () => void } {
     const st = this.state;
     const r = this.round;
     const lbAllowed = this.settings.showLeaderboards && !this.isLeaderboardSecret();
-    if (!fromOverlay && st.phase === "ROUND_END" && lbAllowed && r && !r.tiebreak && !this.isLastRound(st.cursor.r))
+    if (!fromOverlay && !fromAdjes && st.phase === "ROUND_END" && this.adjesPending())
+      return { label: "De Adjes-afrekening", action: "adjes", run: () => this.startAdjes() };
+    if (!fromOverlay && (st.phase === "ROUND_END" || fromAdjes) && lbAllowed && r && !r.tiebreak && !this.isLastRound(st.cursor.r))
       return { label: "Tussenstand tonen", action: "leaderboard", run: () => this.showLeaderboard({}) };
     const nr = this.nextRoundIndex(st.cursor.r);
     if (nr >= 0 && !r?.tiebreak) return { label: `Ronde ${nr + 1} starten`, action: "round", run: () => this.introRound(nr) };
     return { label: "Naar de finale", action: "final", run: () => this.finalIntro() };
+  }
+
+  /* ================================================================ */
+  /* De Adjes-afrekening                                              */
+  /* ================================================================ */
+
+  private adjesPending() {
+    const r = this.round;
+    if (!this.settings.mechanics.adjes || !r || r.tiebreak || !r.questions.length) return false;
+    if (this.state.adjesDone?.includes(r.id)) return false;
+    return r.questions.every((x) => this.state.revealed.includes(x.id) || this.state.skipped.includes(x.id));
+  }
+
+  /** Bepaal rondewinnaars en -verliezers op basis van alleen de punten van deze ronde */
+  startAdjes() {
+    const r = this.round;
+    if (!r) throw new CommandError("Er is geen actieve ronde.");
+    this.pushState("Adjes-afrekening");
+    this.clearTimers();
+    this.go("ADJES");
+    const per = this.scores(true).perRound;
+    const teams = this.activeTeams();
+    const points: Record<string, number> = {};
+    for (const t of teams) points[t.id] = per[t.id]?.[r.id] ?? 0;
+    const sorted = [...teams].sort((a, b) => points[b.id] - points[a.id] || a.name.localeCompare(b.name, "nl"));
+    const n = sorted.length;
+    const slots = n >= 4 ? 2 : n >= 2 ? 1 : 0;
+    const winners = sorted.slice(0, slots).map((t) => t.id);
+    const losers = sorted.slice(Math.max(slots, n - slots)).map((t) => t.id).reverse();
+    const at = (i: number) => (sorted[i] ? points[sorted[i].id] : null);
+    const tie = slots > 0 && ((n > slots && at(slots - 1) === at(slots)) || (n - slots - 1 >= 0 && at(n - slots) === at(n - slots - 1)));
+    this.state.adjes = {
+      roundId: r.id,
+      roundNumber: this.state.cursor.r + 1,
+      step: 0,
+      winners,
+      losers,
+      points,
+      assignments: losers.map((to) => ({ id: newId(), to, from: null, task: null, cancelled: false })),
+      tie,
+      few: n < 4,
+      lastPick: null,
+      spin: null,
+    };
+    this.bump();
+  }
+
+  finishAdjes() {
+    const a = this.state.adjes;
+    if (a && !this.state.adjesDone.includes(a.roundId)) this.state.adjesDone.push(a.roundId);
+  }
+
+  /** quizmaster-bediening van de Adjes-afrekening */
+  adjesCmd(msg: { op: string; delta?: number; winners?: string[]; losers?: string[]; from?: string; to?: string; id?: string; cancelled?: boolean; task?: number | null }) {
+    const st = this.state;
+    if (msg.op === "start") {
+      if (!["ROUND_END", "LEADERBOARD", "ADJES"].includes(st.phase)) throw new CommandError("De Adjes-afrekening kan na het einde van een ronde.");
+      if (st.phase === "LEADERBOARD") {
+        st.returnTo = null;
+        this.commitRanks();
+      }
+      return this.startAdjes();
+    }
+    if (msg.op === "skip") {
+      const r = this.round;
+      if (st.phase === "ADJES") {
+        const after = this.planAfterRound(false, true);
+        this.finishAdjes();
+        return after.run();
+      }
+      if (r && !st.adjesDone.includes(r.id)) st.adjesDone.push(r.id);
+      this.bump();
+      return;
+    }
+    const a = st.adjes;
+    if (st.phase !== "ADJES" || !a) throw new CommandError("De Adjes-afrekening is niet actief.");
+    const active = new Set(this.activeTeams().map((t) => t.id));
+    const find = (id?: string) => {
+      const x = a.assignments.find((y) => y.id === id);
+      if (!x) throw new CommandError("Deze opdracht bestaat niet.");
+      return x;
+    };
+    switch (msg.op) {
+      case "step":
+        this.pushState("Adjes-stap");
+        a.step = Math.max(0, Math.min(3, a.step + (msg.delta ?? 1)));
+        break;
+      case "set": {
+        const winners = [...new Set(msg.winners ?? [])].filter((id) => active.has(id)).slice(0, 3);
+        const losers = [...new Set(msg.losers ?? [])].filter((id) => active.has(id) && !winners.includes(id)).slice(0, 3);
+        if ((msg.losers ?? []).some((id) => winners.includes(id))) throw new CommandError("Een team kan niet tegelijk winnaar en verliezer zijn.");
+        this.pushState("Adjes-teams kiezen");
+        const old = a.assignments;
+        a.assignments = [
+          ...losers.map((to) => old.find((x) => x.from === null && x.to === to) ?? { id: newId(), to, from: null, task: null, cancelled: false }),
+          ...old.filter((x) => x.from !== null && winners.includes(x.from)),
+        ];
+        a.winners = winners;
+        a.losers = losers;
+        a.tie = false;
+        break;
+      }
+      case "pick": {
+        if (!msg.from || !a.winners.includes(msg.from)) throw new CommandError("Alleen een rondewinnaar kan een opdracht uitdelen.");
+        if (!msg.to || !active.has(msg.to) || msg.to === msg.from) throw new CommandError("Kies een ander team.");
+        this.pushState("Adje toewijzen");
+        this.assignPick(a, msg.from, msg.to);
+        break;
+      }
+      case "cancel":
+        find(msg.id).cancelled = msg.cancelled ?? true;
+        break;
+      case "task": {
+        const t = msg.task;
+        find(msg.id).task = t === null || t === undefined ? null : Math.max(0, Math.min(ADJE_ALTERNATIVES.length - 1, Math.floor(t)));
+        break;
+      }
+      case "spin": {
+        const x = find(msg.id);
+        const index = crypto.randomInt(ADJE_ALTERNATIVES.length);
+        x.task = index;
+        a.spin = { assignmentId: x.id, index, at: this.now() };
+        break;
+      }
+      default:
+        throw new CommandError("Onbekende Adjes-actie.");
+    }
+    this.bump();
+  }
+
+  private assignPick(a: AdjesState, from: string, to: string) {
+    a.assignments = a.assignments.filter((x) => x.from !== from);
+    a.assignments.push({ id: newId(), to, from, task: null, cancelled: false });
+    a.lastPick = { from, to, at: this.now() };
+  }
+
+  /** een rondewinnaar kiest op de telefoon wie de feestopdracht krijgt */
+  adjesPick(teamId: string, to: string) {
+    const a = this.state.adjes;
+    if (this.state.phase !== "ADJES" || !a || a.step < 2) throw new CommandError("Je kunt nu nog niet kiezen.");
+    if (!a.winners.includes(teamId)) throw new CommandError("Alleen de rondewinnaars mogen een opdracht uitdelen.");
+    if (a.assignments.some((x) => x.from === teamId)) throw new CommandError("Jullie hebben al gekozen.");
+    if (to === teamId || !this.activeTeams().some((t) => t.id === to)) throw new CommandError("Kies een ander team.");
+    this.assignPick(a, teamId, to);
+    this.bump();
   }
 
   /* ================================================================ */

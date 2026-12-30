@@ -146,6 +146,15 @@ Elk nieuw account krijgt automatisch een bewerkbare **Voorbeeldquiz** (3 rondes,
 
 Sneltoetsen werken niet terwijl je in een tekstveld typt.
 
+**Bedienen vanaf het presentatiescherm.** Open je het presentatiescherm in een browser waarin je als quizmaster bent ingelogd? Dan kun je ook daar bedienen:
+
+- met de pijltjes, spatie, Enter, R, L, P, F en H;
+- met de balk onderaan, die verschijnt als je de muis naar de onderrand beweegt.
+
+Een scherm zonder login kan alleen kijken. Beide gebruiken dezelfde status op de server, dus regiepaneel en schermen lopen altijd gelijk.
+
+**De Adjes-afrekening** (instelling, staat aan in de PSMR-quiz) is een feestmoment na elke ronde dat niet meetelt voor de punten. Zie `docs/PSMR.md`.
+
 - **Open antwoorden beoordelen:** in het paneel *Antwoorden* staan typfouten onder *Te beoordelen*. Keur goed, half of fout, of voeg een antwoord direct toe als variant. Punten worden nooit dubbel gegeven.
 - **Iets fout gegaan?** *Ongedaan maken* (pijltje rechtsboven), een vraag *ongeldig verklaren* of *opnieuw spelen*, of punten corrigeren met een reden (tab *Stand*). Alle correcties staan in de geschiedenis en kun je intrekken.
 - **Traditionele pubquiz:** zet in de quizinstellingen *Onthullen* op *per ronde* of *aan het eind*. Teams kunnen dan tot het sluiten van de ronde hun antwoordkaart aanpassen; jij beoordeelt tijdens de ronde zonder dat iemand iets ziet.
@@ -226,6 +235,8 @@ npm run e2e
 | `e2e/traditional.mjs` | Onthullen per ronde, antwoordkaart, **herstart van de server midden in een vraag** (`E2E_RESTART=1`) |
 | `e2e/load.mjs` | Belastingstest, standaard 60 teams (`TEAMS=150` voor meer) |
 | `e2e/ui.mjs` | Echte browser: quizmaster, presentatiescherm en twee telefoons; schermafbeeldingen in `e2e/screenshots/` |
+| `e2e/psmr.mjs` | PSMR-quiz: alle 62 onderdelen doorspelen inclusief Adjes, challengescores en controle dat de beelden laden |
+| `e2e/show.mjs` | De 14 beelden, bediening op het tv-scherm (toetsen en muisbalk), twee schermen synchroon, Adjes-afrekening (telefoonkeuze, gelijke stand, rad, annuleren) |
 | `e2e/viewports.mjs` | Schermafbeeldingen op 4K, 720p, tablet, kleine telefoons en het regiepaneel op telefoon/iPad |
 
 ## 9. Bekende beperkingen

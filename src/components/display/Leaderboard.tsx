@@ -42,6 +42,7 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
   }, [phase, visible, mode]);
 
   const big = visible.length <= 5;
+  const maxTotal = Math.max(1, ...rows.map((r) => r.total));
   return (
     <div className="flex size-full flex-col px-[5em] py-[3em]">
       <header className="mb-[1.6em] flex items-end justify-between">
@@ -74,12 +75,22 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
                 boxShadow: r.rank === 1 && phase === "new" ? `0 0 60px -10px ${MEDAL[0]}88` : undefined,
               }}
             >
+              {/* bewegende scorebalk */}
+              <motion.span
+                aria-hidden
+                className="absolute inset-y-0 left-0"
+                style={{ background: medal ? `linear-gradient(90deg, ${medal}26, ${medal}08)` : "linear-gradient(90deg, rgba(230,0,38,.18), rgba(230,0,38,.03))" }}
+                initial={{ width: 0 }}
+                animate={{ width: phase === "new" ? `${(Math.max(0, r.total) / maxTotal) * 100}%` : `${(Math.max(0, fromTotals[r.teamId] ?? 0) / maxTotal) * 100}%` }}
+                transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+              />
+              {r.rank === 1 && phase === "new" && <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(100deg, transparent 30%, rgba(245,197,66,.18) 50%, transparent 70%)", backgroundSize: "200% 100%", animation: "shimmer 2.6s linear infinite" }} />}
               <span className="absolute inset-y-0 left-0 w-[0.35em]" style={{ background: medal ?? "#E60026" }} />
               <span className={cn("font-display tabular w-[1.8em] text-center font-extrabold", big ? "text-[2.6em]" : "text-[2em]")} style={{ color: medal ?? "rgba(255,255,255,.7)" }}>
                 {showRank ? r.rank : r.prevRank}
               </span>
               <TeamAvatar avatar={r.avatar} photo={r.photo} name={r.name} size={big ? "3.6em" : "2.8em"} />
-              <span className={cn("min-w-0 flex-1 truncate font-semibold", big ? "text-[2.2em]" : "text-[1.7em]")}>{r.name}</span>
+              <span className={cn("relative min-w-0 flex-1 truncate font-semibold", big ? "text-[2.2em]" : "text-[1.7em]")}>{r.name}</span>
               {phase === "new" && delta !== 0 && (
                 <motion.span initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} className={cn("flex items-center gap-[0.15em] text-[1.4em] font-bold", delta > 0 ? "text-good" : "text-bad")}>
                   {delta > 0 ? <ArrowUp className="size-[1em]" strokeWidth={3} /> : <ArrowDown className="size-[1em]" strokeWidth={3} />}
@@ -88,7 +99,8 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
               )}
               {phase === "new" && delta === 0 && r.prevRank !== null && <Minus className="size-[1.3em] text-white/30" />}
               {r.roundPoints !== 0 && (
-                <span className={cn("tabular rounded-full px-[0.6em] py-[0.15em] text-[1.25em] font-semibold", r.roundPoints > 0 ? "bg-white/10 text-offwhite" : "bg-bad/15 text-bad")}>
+                <span className={cn("tabular relative px-[0.6em] py-[0.15em] text-[1.25em] font-semibold", r.roundPoints > 0 ? "bg-white/10 text-offwhite" : "bg-bad/15 text-bad")}>
+                  <span className="mr-[0.3em] text-[0.75em] uppercase text-white/50">ronde</span>
                   {r.roundPoints > 0 ? "+" : ""}
                   {new Intl.NumberFormat("nl-NL").format(r.roundPoints)}
                 </span>

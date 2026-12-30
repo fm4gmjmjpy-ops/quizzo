@@ -350,6 +350,8 @@ export const QuizSettings = z.object({
       wheel: z.boolean().default(false),
       wheelItems: z.array(z.string().max(60)).max(12).default([]),
       openingAnimation: z.boolean().default(true),
+      /** De Adjes-afrekening na iedere ronde (feestopdrachten, los van de punten) */
+      adjes: z.boolean().default(false),
       openingTagline: z.string().max(120).default(""),
     })
     .default({} as any),

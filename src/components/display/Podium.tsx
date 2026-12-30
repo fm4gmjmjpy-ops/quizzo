@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Crown } from "lucide-react";
+import { Crown, Trophy } from "lucide-react";
 import { useEffect } from "react";
 import type { LeaderRow } from "@/shared/game";
 import { fireConfetti, TeamAvatar } from "@/components/stage";
+import { Fireworks } from "@/components/stage/eindhoven";
 import { cn } from "@/components/ui";
 import { play } from "@/lib/sfx";
 
@@ -28,7 +29,11 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
     const latest = order[step - 1];
     if (latest === 1) {
       void fireConfetti("gold");
-      if (sound) play("winner");
+      if (sound) {
+        play("fanfare");
+        setTimeout(() => play("cheer"), 1800);
+      }
+      setTimeout(() => void fireConfetti("gold"), 1500);
     } else if (latest) {
       void fireConfetti("small");
       if (sound) play("reveal");
@@ -38,10 +43,21 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
   const slots = [2, 1, 3].filter((r) => order.includes(r));
   return (
     <div className="relative flex size-full flex-col items-center px-[4em] pb-0 pt-[2.6em]">
-      <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="font-display text-[3.6em] font-extrabold">
-        De einduitslag
-      </motion.h1>
-      <p className="mt-[0.3em] text-[1.4em] text-white/55">{step === 0 ? "Wie staan er op het podium?" : winnerShown ? "Gefeliciteerd!" : "En dan…"}</p>
+      {winnerShown && <Fireworks className="text-[1.3vw]" />}
+      {winnerShown ? (
+        <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, type: "spring", stiffness: 160, damping: 13 }} className="relative z-20 flex items-center gap-[0.6em] text-center">
+          <Trophy className="size-[4.6em] fill-gold/40 text-gold drop-shadow-[0_0_2em_#F5C542]" style={{ animation: "amb-bob 2.4s ease-in-out infinite" }} />
+          <h1 className="title-xl gold-text max-w-[18em] text-balance text-[4.2em] leading-[0.95]">De onbetwiste kampioenen van Huize PSMR 2026</h1>
+          <Trophy className="size-[4.6em] fill-gold/40 text-gold drop-shadow-[0_0_2em_#F5C542]" style={{ animation: "amb-bob 2.4s ease-in-out .6s infinite" }} />
+        </motion.div>
+      ) : (
+        <>
+          <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="title-xl text-[4.4em]">
+            De einduitslag
+          </motion.h1>
+          <p className="mt-[0.3em] text-[1.4em] text-white/55">{step === 0 ? "Wie staan er op het podium?" : "En dan…"}</p>
+        </>
+      )}
       <div className="relative mt-auto flex h-[78%] w-full max-w-[80em] items-end justify-center gap-[1.6em]">
         {slots.map((rank) => {
           const teams = rows.filter((r) => r.rank === rank);
@@ -85,7 +101,7 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
                 className="relative w-full overflow-hidden rounded-t-[1.2em]"
                 style={{ background: shown ? c.top : "linear-gradient(180deg,#2E2E2E,#242424)", boxShadow: shown ? `0 -20px 80px -30px ${c.text}` : undefined }}
               >
-                <div className="absolute inset-x-0 bottom-0 top-[0.9em]" style={{ background: shown ? `linear-gradient(180deg, ${c.side}, ${c.side}cc)` : "#1a1040" }} />
+                <div className="absolute inset-x-0 bottom-0 top-[0.9em]" style={{ background: shown ? `linear-gradient(180deg, ${c.side}, ${c.side}cc)` : "#1b1b1b" }} />
                 <span className="font-display absolute inset-x-0 top-[0.4em] text-center text-[5em] font-black" style={{ color: shown ? "rgba(255,255,255,.92)" : "rgba(255,255,255,.12)" }}>
                   {c.label}
                 </span>

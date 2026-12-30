@@ -12,6 +12,8 @@ import { AnswerInput } from "@/components/player/AnswerInputs";
 import { AnimatedNumber, fireConfetti, Logo, StageBackground, TeamAvatar, TimeBar } from "@/components/stage";
 import { EffectImage } from "@/components/stage/media";
 import { cn } from "@/components/ui";
+import { quip } from "@/shared/quips";
+import { ADJE_ALTERNATIVES, ADJE_FREE_CHOICE } from "@/shared/game";
 
 const storeKey = (code: string) => `qz:team:${code}`;
 
@@ -385,6 +387,8 @@ function PhaseScreen({ v }: { v: PlayerView }) {
         </Centered>
       );
     }
+    case "ADJES":
+      return <AdjesPhone v={v} />;
     case "LEADERBOARD":
       return (
         <Centered className="gap-3">
@@ -860,7 +864,98 @@ function ResultScreen({ v }: { v: PlayerView }) {
         </p>
       )}
       {v.me.streak >= 5 && good && <p className="rounded-full bg-gold/20 px-4 py-1.5 text-sm font-bold text-gold">{v.me.streak} goed op rij!</p>}
+      {!review && !invalid && (r?.ownText || good) && <p className={cn("-rotate-2 px-3 py-1 text-lg font-extrabold uppercase", good ? "bg-good text-anthracite" : "bg-red text-offwhite")}>{quip(good ? "correct" : "wrong", (v.question?.id ?? "") + v.me.teamId)}</p>}
     </Centered>
+  );
+}
+
+/* ---------------- De Adjes-afrekening ---------------- */
+
+function AdjesPhone({ v }: { v: PlayerView }) {
+  const a = v.adjes;
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const received = a ? a.assignments.filter((x) => x.to === v.me.teamId && !x.cancelled) : [];
+  const shownReceived = a && a.step >= 1 ? received.filter((x) => x.from !== null || a.step >= 1) : [];
+  useEffect(() => {
+    if (shownReceived.length && navigator.vibrate) navigator.vibrate([120, 80, 120]);
+  }, [shownReceived.length]);
+  if (!a) return null;
+  const me = v.me.teamId;
+  const isWinner = a.winners.includes(me);
+  const isLoser = a.losers.includes(me);
+  const myPick = a.assignments.find((x) => x.from === me);
+  const name = (id: string | null) => v.teams.find((t) => t.id === id)?.name ?? "?";
+  const pick = async (to: string) => {
+    setBusy(true);
+    setErr(null);
+    const r = await emitAck("player:adjesPick", { to });
+    if (!r.ok) setErr(r.error ?? "Dat lukte niet.");
+    setBusy(false);
+  };
+  const task = (t: number | null) => (t === null ? ADJE_FREE_CHOICE : ADJE_ALTERNATIVES[t] ?? ADJE_FREE_CHOICE);
+  return (
+    <div className="flex flex-1 flex-col gap-4 py-4">
+      <div className="text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.3em] text-gold">Na ronde {a.roundNumber}</p>
+        <p className="font-display mt-1 -skew-x-6 bg-red px-3 py-1 text-3xl font-extrabold uppercase">De Adjes-afrekening</p>
+      </div>
+      {a.step === 0 && <p className="text-center text-white/75">Kijk naar het grote scherm… wie krijgt er een Adje?</p>}
+      {a.step === 1 && isWinner && (
+        <div className="rounded-2xl bg-gold/10 p-4 text-center ring-1 ring-gold/40">
+          <Crown className="mx-auto size-8 text-gold" />
+          <p className="font-display text-xl font-extrabold text-gold">Rondewinnaar!</p>
+          <p className="text-sm text-white/70">Zo meteen mogen jullie hier een Adje uitdelen.</p>
+        </div>
+      )}
+      {a.step >= 2 && isWinner && !myPick && (
+        <div className="rounded-2xl bg-gold/10 p-4 ring-1 ring-gold/40">
+          <p className="flex items-center gap-2 font-display text-xl font-extrabold text-gold">
+            <Crown className="size-5" /> Jullie mogen een Adje uitdelen!
+          </p>
+          <p className="mt-1 text-sm text-white/70">Kies het team dat de feestopdracht krijgt.</p>
+          <div className="mt-3 grid gap-2">
+            {v.teams
+              .filter((t) => t.id !== me)
+              .map((t) => (
+                <button key={t.id} disabled={busy} onClick={() => void pick(t.id)} className="flex items-center gap-3 rounded-xl bg-white/[0.07] px-3 py-3 text-left font-semibold ring-1 ring-white/10 active:scale-[0.98] disabled:opacity-50">
+                  <TeamAvatar avatar={t.avatar} name={t.name} photo={t.photo} size="2.2rem" />
+                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                  <ChevronRight className="size-5 text-white/40" />
+                </button>
+              ))}
+          </div>
+          {err && <p className="mt-2 text-sm text-[#ff8a96]">{err}</p>}
+        </div>
+      )}
+      {myPick && (
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-2xl bg-gold/10 p-4 text-center ring-1 ring-gold/40">
+          <p className="text-white/70">Jullie hebben gekozen voor</p>
+          <p className="font-display text-3xl font-extrabold text-gold">{name(myPick.to)}</p>
+        </motion.div>
+      )}
+      {a.step >= 1 && isLoser && (
+        <motion.div initial={{ scale: 1.4, rotate: -6, opacity: 0 }} animate={{ scale: 1, rotate: -2, opacity: 1 }} className="rounded-2xl bg-red/20 p-4 text-center ring-2 ring-red">
+          <p className="font-display text-2xl font-extrabold uppercase">Rondeverliezer!</p>
+          <p className="text-sm text-white/75">{quip("challengeFail", a.roundId + me)}</p>
+        </motion.div>
+      )}
+      {shownReceived.length > 0 && (
+        <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
+          <p className="font-display text-xl font-extrabold">Jullie krijgen {shownReceived.length === 1 ? "een Adje" : `${shownReceived.length} Adjes`}!</p>
+          <ul className="mt-2 space-y-2 text-sm">
+            {shownReceived.map((x) => (
+              <li key={x.id} className="rounded-xl bg-black/30 p-3">
+                <p className="text-white/60">{x.from ? `Uitgedeeld door ${name(x.from)}` : "Omdat jullie laagst scoorden deze ronde"}</p>
+                <p className="font-semibold">{task(x.task)}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-white/55">Helemaal vrijwillig: neem een slok, iets alcoholvrijs of doe een alternatieve opdracht. Niemand hoeft een glas leeg te drinken.</p>
+        </div>
+      )}
+      {a.step >= 1 && !isWinner && !isLoser && !shownReceived.length && <p className="text-center text-white/70">Jullie ontspringen de dans… voorlopig.</p>}
+    </div>
   );
 }
 

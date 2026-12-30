@@ -154,6 +154,7 @@ export function SettingsForm({ quiz, onChange }: { quiz: Quiz; onChange: (q: Qui
           <Toggle checked={s.mechanics.wheel} onChange={(v) => mech({ wheel: v })} label="Rad van fortuin" hint="Draai het rad tussen rondes, bijvoorbeeld voor een categorie of opdracht." />
           {s.mechanics.wheel && <WheelItems items={s.mechanics.wheelItems} onChange={(wheelItems) => mech({ wheelItems })} />}
           <Toggle checked={s.mechanics.openingAnimation} onChange={(v) => mech({ openingAnimation: v })} label="Openingsanimatie" />
+          <Toggle checked={s.mechanics.adjes} onChange={(v) => mech({ adjes: v })} label="De Adjes-afrekening na iedere ronde (feestopdrachten, vrijwillig, telt niet mee)" />
           {s.mechanics.openingAnimation && (
             <Field label="Ondertitel bij de opening">
               <Input value={s.mechanics.openingTagline} maxLength={120} onChange={(e) => mech({ openingTagline: e.target.value })} placeholder="Bijv. De grote kerstquiz van 2026" />

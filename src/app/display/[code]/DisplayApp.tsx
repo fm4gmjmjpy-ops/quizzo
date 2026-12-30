@@ -14,6 +14,9 @@ import { LeaderboardStage } from "@/components/display/Leaderboard";
 import { PodiumStage, revealOrder } from "@/components/display/Podium";
 import { WrappedStage } from "@/components/display/Wrapped";
 import { cn } from "@/components/ui";
+import { DisplayControls } from "@/components/display/DisplayControls";
+import { AdjesStage } from "@/components/display/Adjes";
+import { RoundRankingStage } from "@/components/display/RoundRanking";
 
 function useEm() {
   const [em, setEm] = useState(20);
@@ -31,7 +34,7 @@ function useEm() {
 }
 
 export default function DisplayApp({ code, displayKey }: { code: string; displayKey: string }) {
-  const { state: v, status, error } = useRealtime<PublicView>(() => emitAck("display:hello", { code, key: displayKey }), [code, displayKey]);
+  const { state: v, status, error, helloResult } = useRealtime<PublicView>(() => emitAck("display:hello", { code, key: displayKey }), [code, displayKey]);
   const [started, setStarted] = useState(false);
   const [hideCursor, setHideCursor] = useState(false);
   const em = useEm();
@@ -77,7 +80,7 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
 
   return (
     <main data-motion={v?.motion ?? "full"} className={cn("stage relative h-[100dvh] w-screen select-none overflow-hidden bg-ink text-white", hideCursor && started && "cursor-none")}>
-      <StageBackground accent="#E60026" image={v?.background} intensity={v?.phase === "QUESTION_ACTIVE" ? 0.55 : 1} beams={v?.motion !== "off"} skyline={!v || !["QUESTION_ACTIVE", "QUESTION_PREVIEW", "QUESTION_PAUSED", "QUESTION_CLOSED", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION", "REVIEW", "ROUND_INTRO", "QUIZ_INTRO", "BREAK"].includes(v.phase)} />
+      <StageBackground accent="#E60026" image={v?.background} intensity={v?.phase === "QUESTION_ACTIVE" ? 0.55 : 1} beams={v?.motion !== "off"} skyline={!v || !["QUESTION_ACTIVE", "QUESTION_PREVIEW", "QUESTION_PAUSED", "QUESTION_CLOSED", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION", "REVIEW", "ROUND_INTRO", "QUIZ_INTRO", "BREAK", "ADJES"].includes(v.phase)} />
       {v && <Preload urls={v.preload} />}
       {v ? <Screens v={v} em={em} soundOn={started} /> : (
         <div className="relative grid size-full place-items-center text-center">
@@ -88,6 +91,7 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
         </div>
       )}
       {v && <Overlays v={v} soundOn={started} />}
+      {v && <DisplayControls v={v} enabled={started && !!helloResult?.canControl} />}
       {status !== "online" && v && (
         <div className="absolute bottom-[1em] right-[1em] flex items-center gap-[0.5em] rounded-full bg-bad/20 px-[0.9em] py-[0.3em] text-[1em] text-[#ffb3bf] ring-1 ring-bad/40">
           <WifiOff className="size-[1em]" /> Verbinding herstellen…
@@ -162,7 +166,12 @@ function Screens({ v, em, soundOn }: { v: PublicView; em: number; soundOn: boole
     if (v.phase === "QUIZ_INTRO" && sfxOn(v, "quizStart")) play("quizStart");
     if (v.phase === "ROUND_INTRO" && sfxOn(v, "roundStart")) play("roundStart");
     if (v.phase === "QUESTION_CLOSED" && was === "QUESTION_ACTIVE" && sfxOn(v, "timeUp")) play("timeUp");
-    if (v.phase === "ANSWER_REVEAL" && sfxOn(v, "reveal")) play("reveal");
+    if (v.phase === "ANSWER_REVEAL" && sfxOn(v, "reveal")) {
+      play("reveal");
+      const rv = v.reveal;
+      if (rv && rv.totalAnswers > 0 && v.question?.type !== "challenge") setTimeout(() => play(rv.correctCount / rv.totalAnswers >= 0.5 ? "applause" : "wrong"), 1100);
+    }
+    if (v.phase === "ROUND_END" && was !== "ROUND_END" && sfxOn(v, "reveal")) play("applause");
     if (v.phase === "LEADERBOARD" && sfxOn(v, "leaderboard")) play("leaderboard");
     if (v.phase === "FINAL_INTRO" && sfxOn(v, "winner")) play("drumroll");
   }, [v.phase, v.question?.id, v.round?.id, soundOn, v]);
@@ -231,9 +240,11 @@ function Screen({ v, now, em, soundOn }: { v: PublicView; now: number; em: numbe
     case "ANSWER_DISTRIBUTION":
       return v.question ? <QuestionScreen v={v} now={now} em={em} soundOn={soundOn} /> : null;
     case "ROUND_END":
-      return <RoundEnd v={v} now={now} />;
+      return v.roundRanking?.length && v.round && !v.roundCloseAt ? <RoundRankingStage rows={v.roundRanking} round={v.round} adjesNext={!!v.settings.mechanics.adjes} /> : <RoundEnd v={v} now={now} />;
     case "LEADERBOARD":
-      return v.leaderboardHidden || !v.leaderboard ? <SecretBoard /> : <LeaderboardStage rows={v.leaderboard} mode={v.leaderboardMode.mode} page={v.leaderboardMode.page} roundLabel={v.round && !v.round.tiebreak ? `Na ronde ${v.round.number}` : undefined} />;
+      return v.leaderboardHidden || !v.leaderboard ? <SecretBoard /> : <LeaderboardStage rows={v.leaderboard} mode={v.leaderboardMode.mode} page={v.leaderboardMode.page} title="Algemene tussenstand" roundLabel={v.round && !v.round.tiebreak ? `Na ronde ${v.round.number}` : undefined} />;
+    case "ADJES":
+      return v.adjes ? <AdjesStage v={v} sound={soundOn} /> : null;
     case "BREAK":
       return <BreakPsmr v={v} now={now} />;
     case "WHEEL":
@@ -484,6 +495,10 @@ function QuestionScreen({ v, now, em, soundOn }: { v: PublicView; now: number; e
         tool={v.tool}
         challengeEntries={v.challengeEntries}
         teamName={(id) => v.teams.find((t) => t.id === id)?.name ?? ""}
+        teams={v.teams}
+        answeredIds={v.answeredIds}
+        eligibleTeams={v.eligibleTeams}
+        motion={v.motion}
         mediaSlot={
           q.video ? (
             <video ref={videoRef} src={q.video + (clip ? `#t=${clip.start}` : "")} playsInline preload="auto" onEnded={onEnded} onTimeUpdate={onTime} className="max-h-full w-full bg-black object-contain shadow-2xl ring-1 ring-white/10" />

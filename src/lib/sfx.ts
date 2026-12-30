@@ -47,6 +47,12 @@ export function audioUnlocked() {
   return !!ctx && ctx.state === "running";
 }
 
+/** iedere afspeelbeurt krijgt een eigen bus, zodat lange geluiden netjes kunnen uitfaden */
+let bus: GainNode | null = null;
+function out() {
+  return bus ?? master!;
+}
+
 function tone(freq: number, start: number, dur: number, opts: { type?: OscillatorType; gain?: number; slideTo?: number; attack?: number } = {}) {
   const c = audioContext();
   if (!c || !master) return;
@@ -60,7 +66,7 @@ function tone(freq: number, start: number, dur: number, opts: { type?: Oscillato
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(peak, t0 + (opts.attack ?? 0.01));
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(out());
   o.start(t0);
   o.stop(t0 + dur + 0.05);
 }
@@ -79,7 +85,7 @@ function noise(start: number, dur: number, gain = 0.2, filterFreq = 3000) {
   f.frequency.value = filterFreq;
   const g = c.createGain();
   g.gain.value = gain;
-  s.connect(f).connect(g).connect(master);
+  s.connect(f).connect(g).connect(out());
   s.start(c.currentTime + start);
 }
 
@@ -87,7 +93,16 @@ const chord = (notes: number[], start: number, dur: number, type: OscillatorType
 
 const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5, E6: 1318.5 };
 
-export const SOUNDS: Record<SoundKey | "tick" | "buzz" | "correct" | "wrong" | "whoosh" | "drumroll", () => void> = {
+/** stadiongejuich/applaus: veel korte, gefilterde ruisstoten */
+function crowd(start: number, dur: number, density = 60, gain = 0.05) {
+  const n = Math.floor(dur * density);
+  for (let i = 0; i < n; i++) {
+    const t = start + Math.random() * dur;
+    noise(t, 0.03 + Math.random() * 0.05, gain * (0.5 + Math.random()), 1200 + Math.random() * 3500);
+  }
+}
+
+export const SOUNDS: Record<SoundKey | "tick" | "buzz" | "correct" | "wrong" | "whoosh" | "drumroll" | "siren" | "fanfare" | "applause" | "cheer" | "stamp", () => void> = {
   join: () => {
     tone(N.E5, 0, 0.12, { type: "triangle", gain: 0.25 });
     tone(N.A5, 0.07, 0.22, { type: "triangle", gain: 0.25 });
@@ -132,14 +147,63 @@ export const SOUNDS: Record<SoundKey | "tick" | "buzz" | "correct" | "wrong" | "
   wrong: () => tone(220, 0, 0.3, { type: "triangle", gain: 0.15, slideTo: 160 }),
   whoosh: () => noise(0, 0.4, 0.12, 2500),
   drumroll: () => {
-    for (let i = 0; i < 26; i++) noise(i * 0.045, 0.05, 0.05 + i * 0.004, 900);
+    for (let i = 0; i < 40; i++) noise(i * 0.045, 0.05, 0.04 + i * 0.003, 900);
+    noise(1.85, 0.35, 0.2, 300);
+    tone(90, 1.85, 0.5, { type: "sine", gain: 0.3, slideTo: 50 });
+  },
+  siren: () => {
+    for (let i = 0; i < 3; i++) {
+      tone(620, i * 0.7, 0.35, { type: "sawtooth", gain: 0.07, slideTo: 980, attack: 0.05 });
+      tone(980, i * 0.7 + 0.35, 0.35, { type: "sawtooth", gain: 0.07, slideTo: 620, attack: 0.02 });
+    }
+  },
+  fanfare: () => {
+    const seq: [number, number, number][] = [[N.G4, 0, 0.16], [N.C5, 0.16, 0.16], [N.E5, 0.32, 0.16], [N.G5, 0.48, 0.5], [N.E5, 0.98, 0.16], [N.G5, 1.14, 0.9]];
+    seq.forEach(([f, t, d]) => {
+      tone(f, t, d, { type: "sawtooth", gain: 0.08 });
+      tone(f * 2, t, d, { type: "triangle", gain: 0.06 });
+    });
+    chord([N.C5, N.E5, N.G5, N.C6], 1.14, 1.4, "sawtooth", 0.045);
+    crowd(1.1, 2.2, 70, 0.04);
+  },
+  applause: () => crowd(0, 2.4, 90, 0.045),
+  cheer: () => {
+    crowd(0, 2, 110, 0.05);
+    tone(300, 0, 1.2, { type: "sawtooth", gain: 0.02, slideTo: 520, attack: 0.2 });
+  },
+  stamp: () => {
+    noise(0, 0.12, 0.35, 250);
+    tone(70, 0, 0.25, { type: "sine", gain: 0.35, slideTo: 40 });
   },
 };
 
+/** lange geluiden overlappen elkaar niet: een nieuw lang geluid fadet het vorige uit */
+const LONG = new Set<string>(["quizStart", "roundStart", "winner", "drumroll", "siren", "fanfare", "applause", "cheer"]);
+let longBus: GainNode | null = null;
+const lastPlayed: Record<string, number> = {};
+
 export function play(name: keyof typeof SOUNDS) {
   try {
-    if (!audioUnlocked()) return;
-    SOUNDS[name]();
+    if (!audioUnlocked() || !ctx || !master) return;
+    const now = performance.now();
+    if (now - (lastPlayed[name] ?? 0) < 150) return; // dubbele triggers negeren
+    lastPlayed[name] = now;
+    const g = ctx.createGain();
+    g.connect(master);
+    if (LONG.has(name)) {
+      if (longBus) {
+        const old = longBus;
+        old.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+        setTimeout(() => old.disconnect(), 600);
+      }
+      longBus = g;
+    }
+    bus = g;
+    try {
+      SOUNDS[name]();
+    } finally {
+      bus = null;
+    }
   } catch {
     /* geluid is nooit kritisch */
   }

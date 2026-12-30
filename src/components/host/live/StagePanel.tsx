@@ -153,9 +153,11 @@ function screenTitle(v: ReturnType<typeof useLive>["v"]) {
     case "ROUND_INTRO":
       return v.round ? `Ronde ${v.round.number}: ${v.round.title}` : "Ronde";
     case "ROUND_END":
-      return v.round ? `Einde ${v.round.title}` : "Einde ronde";
+      return v.round ? `Rondeklassement ${v.round.title}` : "Rondeklassement";
+    case "ADJES":
+      return v.adjes ? `De Adjes-afrekening: ${["intro", "rondeverliezers", "winnaars kiezen", "afrekening"][v.adjes.step]}` : "De Adjes-afrekening";
     case "LEADERBOARD":
-      return v.leaderboardHidden ? "Geheime tussenstand" : "Tussenstand";
+      return v.leaderboardHidden ? "Geheime tussenstand" : "Algemene tussenstand";
     case "BREAK":
       return "Pauze";
     case "WHEEL":

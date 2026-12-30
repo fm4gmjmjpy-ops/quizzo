@@ -80,6 +80,21 @@ export default function Prep({ initial }: { initial: Quiz }) {
   const counts = { ready: 0, missing: 0, check: 0, optional: 0 } as Record<Status, number>;
   for (const x of active) counts[x.status]++;
   const gereed = counts.ready + counts.optional;
+  const missingAi = all.filter((x) => x.q.meta.prompt && !x.q.image).length;
+  const [attaching, setAttaching] = useState(false);
+  const attachImages = async () => {
+    setAttaching(true);
+    try {
+      if (timer.current) clearTimeout(timer.current);
+      await flush();
+      const r = await api<{ attached: number }>(`/api/quizzes/${quiz.id}/psmr-beelden`, { method: "POST" });
+      toast(r.attached ? `${r.attached} beelden toegevoegd.` : "Er waren geen beelden meer te koppelen.", "good");
+      window.location.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      setAttaching(false);
+    }
+  };
   const shown = all.filter((x) => (round === "all" || x.ri === round) && (filter === "all" ? true : filter === "disabled" ? x.q.meta.disabled : x.status === filter && !x.q.meta.disabled));
 
   return (
@@ -115,6 +130,17 @@ export default function Prep({ initial }: { initial: Quiz }) {
           </p>
         </div>
       </div>
+
+      {missingAi > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-volt/10 p-4 ring-1 ring-volt/40">
+          <p className="text-sm">
+            <b>{missingAi} AI-beelden</b> (ronde 4 en de challenges) zitten al in de app maar staan nog niet in deze quiz.
+          </p>
+          <button onClick={attachImages} disabled={attaching} className="rounded-full bg-volt px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
+            {attaching ? "Bezig…" : "Beelden in de quiz zetten"}
+          </button>
+        </div>
+      )}
 
       <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-line bg-bg/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
         <Select value={String(round)} onChange={(e) => setRound(e.target.value === "all" ? "all" : Number(e.target.value))} className="!w-auto" aria-label="Ronde">

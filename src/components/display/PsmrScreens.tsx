@@ -5,7 +5,7 @@ import { Clapperboard, Gavel, Lightbulb, Play, Star, Timer, CalendarDays, Circle
 import { useEffect, useState, type ReactNode } from "react";
 import type { PublicRound, PublicView } from "@/shared/game";
 import { brand } from "@/config/brand";
-import { CodeDisplay, fireConfetti, Fireworks, Logo, PsmrWordmark, QrCode, Skyline, VMark } from "@/components/stage";
+import { CodeDisplay, fireConfetti, Fireworks, Logo, QrCode, Skyline, VMark } from "@/components/stage";
 
 const AUTO_THEMES = ["kennis", "internet", "nutteloos", "hollywood", "markt", "review", "jaar", "challenge"] as const;
 
@@ -37,7 +37,6 @@ export function Opening({ v, motionMode }: { v: PublicView; motionMode: string }
   }, [skipped]);
   const subtitle = (v.settings as any).subtitle || brand.subtitle;
   const tagline = v.settings.mechanics.openingTagline || brand.tagline;
-  const words = v.title.split(" ");
   return (
     <div className="relative grid size-full place-items-center overflow-hidden">
       {/* rode lichtstralen die tot een V samenkomen */}
@@ -56,21 +55,40 @@ export function Opening({ v, motionMode }: { v: PublicView; motionMode: string }
       <motion.div className="absolute inset-x-0 bottom-0 h-[30%]" initial={{ y: "100%" }} animate={{ y: 0 }} transition={{ duration: d(1.6), delay: d(1.6), ease: [0.16, 1, 0.3, 1] }}>
         <Skyline className="h-full" />
       </motion.div>
+      {/* Brabantse blokjes schuiven binnen */}
+      <motion.div className="amb-checker absolute inset-x-0 top-0 h-[0.8em]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: d(1.2), delay: d(0.4) }} />
       <div className="relative flex flex-col items-center px-[4em] text-center">
-        <motion.div initial={{ scale: 3, opacity: 0, filter: "blur(20px)" }} animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }} transition={{ duration: d(0.7), delay: d(1.5), ease: [0.2, 0.9, 0.2, 1] }}>
-          {v.logo ? <Logo src={v.logo} className="!text-[9em]" /> : <PsmrWordmark className="text-[9em]" />}
-        </motion.div>
-        <h1 className="title-xl mt-[0.35em] max-w-[16em] text-balance text-[4.6em] text-offwhite">
-          {words.map((w, i) => (
-            <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ y: "60%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: d(2.4 + i * 0.09), duration: d(0.5), ease: [0.16, 1, 0.3, 1] }}>
+        <motion.p className="text-[2em] font-bold uppercase text-gold" initial={{ opacity: 0, letterSpacing: "1.4em" }} animate={{ opacity: 1, letterSpacing: "0.5em" }} transition={{ delay: d(0.9), duration: d(1.1) }}>
+          Huize PSMR presenteert
+        </motion.p>
+        {v.logo && (
+          <motion.div initial={{ scale: 3, opacity: 0, filter: "blur(20px)" }} animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }} transition={{ duration: d(0.7), delay: d(1.5), ease: [0.2, 0.9, 0.2, 1] }} className="mt-[0.3em]">
+            <Logo src={v.logo} className="!text-[5em]" />
+          </motion.div>
+        )}
+        <h1 className="title-xl mt-[0.3em] text-balance text-[6.6em] leading-[0.95] text-offwhite">
+          {"De grote Oud & Nieuw pubquiz".split(" ").map((w, i) => (
+            <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ y: "60%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: d(2.3 + i * 0.1), duration: d(0.5), ease: [0.16, 1, 0.3, 1] }}>
               {w}
             </motion.span>
           ))}
         </h1>
-        <motion.p className="label-caps mt-[0.8em] text-[1.7em] text-gold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(3.6) }}>
+        <motion.p
+          className="title-xl text-[13em] leading-[0.9] text-transparent [-webkit-text-stroke:0.03em_#E60026]"
+          style={{ textShadow: "0 0 0.2em rgba(230,0,38,.85), 0 0 0.5em rgba(230,0,38,.5)", animation: skipped ? undefined : "flicker 3s linear 4.2s infinite" }}
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: d(3.2), type: "spring", stiffness: 180, damping: 12 }}
+        >
+          2026
+        </motion.p>
+        <motion.p className="title-lg text-[2.6em] tracking-[0.6em] text-offwhite" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: d(3.9) }}>
+          Eindhoven
+        </motion.p>
+        <motion.p className="label-caps mt-[0.4em] text-[1.4em] text-gold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: d(4.3) }}>
           {subtitle}
         </motion.p>
-        <motion.p className="title-lg mt-[0.6em] bg-red px-[0.6em] py-[0.15em] text-[2.6em] text-offwhite" style={{ transform: "skewX(-8deg)" }} initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: d(4.4), duration: d(0.5) }}>
+        <motion.p className="title-lg mt-[0.5em] bg-red px-[0.6em] py-[0.15em] text-[2.2em] text-offwhite" style={{ transform: "skewX(-8deg)" }} initial={{ opacity: 0, x: -60 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: d(4.7), duration: d(0.5) }}>
           {tagline}
         </motion.p>
       </div>
@@ -291,7 +309,7 @@ export function FinalIntroPsmr({ motionMode }: { motionMode: string }) {
           <motion.div key="title" initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} className="relative px-[3em]">
             <Fireworks className="text-[1.4vw]" />
             <p className="label-caps text-[2em] text-gold">Het moment van de waarheid</p>
-            <h1 className="title-xl gold-text mt-[0.15em] text-balance text-[8.4em]">De winnaars van Huize PSMR 2026</h1>
+            <h1 className="title-xl gold-text mt-[0.15em] text-balance text-[8.4em]">De onbetwiste kampioenen van Huize PSMR 2026</h1>
           </motion.div>
         )}
       </AnimatePresence>

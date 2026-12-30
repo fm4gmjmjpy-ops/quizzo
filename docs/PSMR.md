@@ -72,11 +72,68 @@ Verder in het regiepaneel:
 
 Op het tv-scherm wordt de zoekterm van een video of foto nooit getoond. Zoektermen staan alleen op de pagina Voorbereiding.
 
-## Beelden die echt zijn gemaakt
+### Het tv-scherm zelf bedienen
 
-**Geen.** In de ontwikkelomgeving was geen beeldgenerator beschikbaar. Er zijn dus geen AI-beelden gemaakt en er wordt ook niet gedaan alsof. Op het tv-scherm staat bij die vragen ‘Afbeelding ontbreekt nog’ totdat je zelf een beeld uploadt.
+Open je het presentatiescherm in een browser waarin je als quizmaster bent ingelogd, dan kun je de quiz ook daar bedienen. Het regiepaneel en het tv-scherm gebruiken dezelfde centrale status en blijven dus altijd gelijk. Een tweede scherm zonder login (bijvoorbeeld een beamer bij iemand anders) kan alleen kijken.
 
-## Wat je nog moet uploaden (24 onderdelen op ‘Ontbreekt’ of ‘Controle vereist’)
+| Toets op het tv-scherm | Actie |
+|---|---|
+| → | volgende stap |
+| ← | vorige stap (twee keer drukken) |
+| Spatie | timer starten of pauzeren |
+| Enter | volgende stap; een lopende vraag sluiten vraagt een tweede druk ter bevestiging |
+| R | antwoord tonen |
+| L | klassement aan/uit |
+| P | pauzescherm aan/uit |
+| F | volledig scherm |
+| H | bedieningsbalk verbergen/tonen |
+| ? | overzicht van de sneltoetsen |
+
+Beweeg de muis naar de onderrand voor de bedieningsbalk (Vorige, Start timer, Pauze, Toon antwoord, Volgende, Klassement). Na een paar seconden zonder muisbeweging verdwijnt hij weer.
+
+## Na elke ronde
+
+De volgorde staat vast en elke stap start je zelf met *Volgende*:
+
+1. laatste onthulling;
+2. **Rondeklassement**: alleen de punten van deze ronde;
+3. **De Adjes-afrekening**;
+4. **Algemene tussenstand**: totaal, rondepunten, positiewissels, goud voor de koplopers;
+5. intro van de volgende ronde.
+
+### De Adjes-afrekening
+
+Een feestmoment dat **niet meetelt voor de punten**. Alleen de punten van de zojuist gespeelde ronde tellen.
+
+- De twee laagst scorende teams krijgen een Adje.
+- De twee hoogst scorende teams kiezen op hun telefoon elk één team dat een Adje krijgt. Het tv-scherm toont dan ‘TEAM X heeft gekozen voor TEAM Y!’.
+- Meedoen is altijd vrijwillig. Een team kiest een slok, iets alcoholvrijs of een alternatieve opdracht. Niemand hoeft een glas leeg te drinken.
+- Geen team is tegelijk winnaar en verliezer.
+- Bij een gelijke stand op de grens, of bij minder dan vier teams, krijg je in het regiepaneel een melding en kies je zelf.
+
+In het regiepaneel kun je:
+
+- de stappen doorlopen (intro, verliezers, winnaars kiezen, afrekening);
+- teams handmatig vastzetten;
+- namens een winnaar kiezen;
+- per opdracht een alternatieve opdracht kiezen of het rad laten draaien;
+- een opdracht annuleren;
+- de afrekening overslaan.
+
+Uitzetten kan bij Instellingen → *De Adjes-afrekening*.
+
+## Beelden
+
+De 14 AI-beelden die de organisator met ChatGPT heeft gemaakt, zitten in de quiz:
+
+- ronde 4: 8 filmscènes;
+- ronde 8: 6 challengebeelden.
+
+Hun bestandsnamen en alt-teksten verraden het antwoord niet. Op de pagina Voorbereiding staat bij die vragen dat het een AI-beeld is.
+
+Heb je de PSMR-quiz al eerder geladen? Die kopie heeft de beelden nog niet. Klik dan op Voorbereiding op **Beelden in de quiz zetten**, of laad een nieuwe kopie met **PSMR-quiz 2026 laden**. Zet in de oude kopie ook bij Instellingen *De Adjes-afrekening* aan.
+
+## Wat je nog moet uploaden (video’s en echte foto’s)
 
 **Video’s, ronde 2 (8 stuks).** Zoek elk fragment op met de zoekterm op de pagina Voorbereiding, upload een MP4 en stel start, stop en onthulling in. Er zijn geen willekeurige vervangende video’s gebruikt en er zijn geen tijdstippen verzonnen.
 
@@ -88,17 +145,6 @@ Op het tv-scherm wordt de zoekterm van een video of foto nooit getoond. Zoekterm
 6. Pieter – “Steek aan dat ding!”
 7. Smeerpijperij – “Ik distantieer mij niet van smeerpijperij” (**voorlopig**)
 8. Koekjes rapsen – “En kaas!” (**voorlopig**)
-
-**AI-beelden, ronde 4 (8 stuks).** Prompts staan in `generation-prompts/r4-*.txt` en achter de kopieerknop:
-
-- Fast & Furious
-- Titanic
-- The Hangover
-- Harry Potter
-- Jurassic Park
-- Home Alone
-- Finding Nemo
-- Shrek
 
 **Echte foto’s, ronde 5 (6 verplicht, 2 optioneel).** Gebruik echte foto’s, geen AI-beelden, en controleer de beeldrechten.
 
@@ -117,7 +163,6 @@ Op het tv-scherm wordt de zoekterm van een video of foto nooit getoond. Zoekterm
 
 - Ronde 3: wombat, Romeinse wasserij, octopus en de Trojan Room-koffiekan als antwoordafbeelding.
 - Ronde 6: een locatiefoto per review. Die verschijnt rechts naast de reviewkaart bij de onthulling.
-- Ronde 8: afbeeldingen bij de challenges, waarvan de prompts in `generation-prompts/r8-*.txt` staan.
 
 ## Antwoorden om te controleren
 

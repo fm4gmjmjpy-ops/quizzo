@@ -58,7 +58,8 @@ await step("Voorbereiding toont readiness en statussen", async () => {
   await hostPage.getByRole("button", { name: "Ontbreekt", exact: true }).click();
   await hostPage.waitForTimeout(300);
   await shot(hostPage, "02-voorbereiding-ontbreekt");
-  await hostPage.getByRole("button", { name: "KOPIEER GENERATIEPROMPT" }).first().waitFor();
+  // alle 14 AI-beelden staan erin: geen knop meer om ze toe te voegen
+  assert.equal(await hostPage.getByRole("button", { name: "Beelden in de quiz zetten" }).count(), 0);
 });
 
 let sessionId, code, displayKey;
@@ -122,7 +123,9 @@ const targets = new Map(
     [0, 5, "ANSWER_REVEAL", "r1q6-adidas-puma"],
     [1, 0, "QUESTION_PREVIEW", "r2q1-video-ontbreekt"],
     [2, 7, "ANSWER_REVEAL", "r3q8-tijdlijn"],
-    [3, 0, "QUESTION_ACTIVE", "r4q1-ai-beeld-ontbreekt"],
+    [3, 0, "QUESTION_ACTIVE", "r4q1-cinema-beeld"],
+    [3, 0, "ANSWER_REVEAL", "r4q1-premiere"],
+    [3, 4, "QUESTION_ACTIVE", "r4q5-beeld"],
     [4, 0, "ANSWER_REVEAL", "r5q1-banaan-schaal"],
     [5, 0, "QUESTION_ACTIVE", "r6q1-review"],
     [5, 0, "ANSWER_REVEAL", "r6q1-review-onthulling"],
@@ -185,6 +188,13 @@ await step("Volledige quiz doorspelen (62 onderdelen) met schermen", async () =>
     }
     if (targets.has(key) && !seen.has(key)) {
       seen.add(key);
+      if (r === 3 || r === 7) {
+        // beeldvragen: wachten tot de gordijnen open zijn en controleren dat het beeld echt geladen is
+        await sleep(2600);
+        const img = await display.evaluate(() => [...document.querySelectorAll('img[src*="/api/media/"]')].map((i) => ({ w: i.naturalWidth, alt: i.alt, rect: i.getBoundingClientRect().width })));
+        if (s.host.question?.image || r === 3) assert.ok(img.some((i) => i.w >= 1600), `${key}: beeld niet geladen ${JSON.stringify(img)}`);
+        for (const i of img) assert.equal(i.alt, "", "alt-tekst mag het antwoord niet verraden");
+      }
       await capture(targets.get(key), /r8|r1q1|r6q1-review$/.test(targets.get(key)), /r1q1|r8q1|r6q1-review$/.test(targets.get(key)));
     }
     // antwoorden geven

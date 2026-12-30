@@ -2,10 +2,16 @@
  * De Grote Huize PSMR Oud & Nieuw Pubquiz 2026: volledige inhoud (7 × 8 vragen + 6 challenges = 62).
  *
  * Iedere vraag heeft voorbereidingsgegevens (meta): bron, verificatiestatus, benodigde media,
- * zoekterm en, waar van toepassing, een generatieprompt. Media zitten er NIET in: die upload je
- * zelf via de pagina Voorbereiding. Er worden geen afbeeldingen of video's gesimuleerd.
+ * zoekterm en, waar van toepassing, een generatieprompt.
+ *
+ * De 14 AI-beelden voor ronde 4 en 8 (door de organisator met ChatGPT gemaakt) staan in
+ * assets/psmr/ onder neutrale namen (r4-1.webp …) en worden bij het aanmaken als media opgeslagen.
+ * Video's (ronde 2) en echte foto's (ronde 5) upload je zelf via de pagina Voorbereiding.
  */
-import { makeQuestion, makeRound, QuizSettings, type Question, type QuestionMeta } from "@/shared/quiz";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { storeMedia } from "./media";
+import { makeQuestion, makeRound, QuizSettings, type Question, type QuestionMeta, type Round } from "@/shared/quiz";
 import { brand } from "@/config/brand";
 import { createQuiz, loadQuiz, saveQuiz } from "./quizzes";
 import { PROMPTS } from "./psmrPrompts";
@@ -354,7 +360,7 @@ export function psmrSettings() {
     motion: "full",
     subtitle: brand.subtitle,
     tiebreakers: [{ text: "Hoeveel seconden telt een jaar van 365 dagen?", value: 31536000, unit: "seconden" }],
-    mechanics: { joker: false, fiftyFifty: 0, reactions: true, teamPhotos: true, photoRetentionHours: 48, openingAnimation: true, openingTagline: brand.tagline, streakAnimation: true },
+    mechanics: { joker: false, fiftyFifty: 0, reactions: true, teamPhotos: true, photoRetentionHours: 48, openingAnimation: true, adjes: true, openingTagline: brand.tagline, streakAnimation: true },
   });
 }
 
@@ -362,6 +368,47 @@ export async function createPsmrQuiz(hostId: string) {
   const id = await createQuiz(hostId, brand.title, "Eindhoven – 31 december 2026. Acht rondes, 62 onderdelen, maximaal 68 punten.");
   const quiz = await loadQuiz(id, hostId);
   if (!quiz) throw new Error("Quiz niet gevonden");
-  await saveQuiz(hostId, { ...quiz, settings: psmrSettings(), rounds: psmrRounds(), status: "draft" });
+  const rounds = psmrRounds();
+  await attachPsmrImages(hostId, rounds);
+  await saveQuiz(hostId, { ...quiz, settings: psmrSettings(), rounds, status: "draft" });
   return id;
+}
+
+/** Welke meegeleverde afbeelding hoort bij welke prompt (bestandsnamen verraden het antwoord niet) */
+export const PSMR_IMAGES: { file: string; prompt: keyof typeof PROMPTS }[] = [
+  { file: "r4-1", prompt: "r4-1-fast-and-furious" },
+  { file: "r4-2", prompt: "r4-2-titanic" },
+  { file: "r4-3", prompt: "r4-3-the-hangover" },
+  { file: "r4-4", prompt: "r4-4-harry-potter" },
+  { file: "r4-5", prompt: "r4-5-jurassic-park" },
+  { file: "r4-6", prompt: "r4-6-home-alone" },
+  { file: "r4-7", prompt: "r4-7-finding-nemo" },
+  { file: "r4-8", prompt: "r4-8-shrek" },
+  { file: "r8-1", prompt: "r8-1-split-the-g" },
+  { file: "r8-2", prompt: "r8-2-menselijke-stopwatch" },
+  { file: "r8-3", prompt: "r8-3-chipsproever" },
+  { file: "r8-4", prompt: "r8-4-menselijke-wikipedia" },
+  { file: "r8-5", prompt: "r8-5-muntensluipschutter" },
+  { file: "r8-6", prompt: "r8-6-grote-meter" },
+];
+
+/**
+ * Koppelt de 14 meegeleverde beelden aan de juiste vragen (op basis van de generatieprompt).
+ * Vragen die al een afbeelding hebben, blijven ongemoeid. Geeft het aantal gekoppelde beelden terug.
+ */
+export async function attachPsmrImages(hostId: string, rounds: Round[]) {
+  let attached = 0;
+  for (const { file, prompt } of PSMR_IMAGES) {
+    const text = PROMPTS[prompt];
+    for (const r of rounds)
+      for (const q of r.questions) {
+        if (q.meta?.prompt !== text || q.image) continue;
+        const buf = await readFile(path.join(process.cwd(), "assets", "psmr", `${file}.webp`));
+        const m = await storeMedia({ hostId, buf, filename: `psmr-${file}.webp`, expect: "image" });
+        q.image = m.id;
+        q.meta = { ...q.meta, mediaNote: "AI-beeld aanwezig (door de organisator gegenereerd met ChatGPT, prompt hieronder)." };
+        attached++;
+      }
+  }
+  return attached;
 }

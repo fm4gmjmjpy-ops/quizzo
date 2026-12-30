@@ -10,6 +10,9 @@ import { EffectImage } from "@/components/stage/media";
 import { cn } from "@/components/ui";
 import { elapsedActive, remainingOf } from "@/lib/realtime";
 import type { ToolState } from "@/shared/game";
+import { CinemaStage, LiveAnswers, QuestionFlash, RoundAmbience } from "./Show";
+import { quip } from "@/shared/quips";
+import type { PublicTeam } from "@/shared/game";
 import { ChallengeStage, EstimateScale, MissingMedia, PriceCounter, ReviewCard, RgbReveal, TimelineReveal, formatValue } from "./Specials";
 
 export interface QuestionStageProps {
@@ -33,6 +36,10 @@ export interface QuestionStageProps {
   tool?: ToolState | null;
   challengeEntries?: { teamId: string; name: string; avatar: string; join: boolean }[];
   teamName?: (id: string) => string;
+  teams?: PublicTeam[];
+  answeredIds?: string[];
+  eligibleTeams?: string[] | null;
+  motion?: "full" | "reduced" | "off";
 }
 
 export function textSize(text: string, hasMedia: boolean, hasOptions: boolean) {
@@ -58,6 +65,9 @@ export function QuestionStage(p: QuestionStageProps) {
   const unit = p.playMode === "individual" ? "spelers" : "teams";
   const wagerPreview = q.special === "wager" && phase === "QUESTION_PREVIEW";
   const accent = round?.color ?? "#E60026";
+  const theme = round?.theme ?? "auto";
+  const cinema = theme === "hollywood" && q.format === "image" && !!q.image;
+  const motionOn = p.motion !== "off";
   // ‘TIJD IS OM!’ kort tonen (niet bij challenges: daar is de tijd alleen om te kiezen)
   const [timeUpBanner, setTimeUpBanner] = useState(false);
   useEffect(() => {
@@ -69,8 +79,10 @@ export function QuestionStage(p: QuestionStageProps) {
 
   return (
     <div className="relative flex size-full flex-col px-[3.2em] pb-[2.4em] pt-[2em]">
+      {motionOn && <RoundAmbience theme={theme} />}
+      {motionOn && phase === "QUESTION_PREVIEW" && <QuestionFlash id={q.id} label={`${q.type === "challenge" ? "Challenge" : "Vraag"} ${q.number}`} />}
       {/* bovenbalk */}
-      <header className="flex items-center gap-[1.2em]">
+      <header className="relative flex items-center gap-[1.2em]">
         <div className="flex min-w-0 items-center gap-[0.8em]">
           <span className="title-lg bg-red px-[0.8em] py-[0.15em] text-[1.5em] text-offwhite [clip-path:polygon(6%_0,100%_0,94%_100%,0_100%)]" style={{ background: round?.tiebreak ? "#B8860B" : undefined }}>
             {round?.tiebreak ? "Beslissing" : `Ronde ${round?.number ?? ""}`}
@@ -91,7 +103,9 @@ export function QuestionStage(p: QuestionStageProps) {
         ))}
       </div>
 
-      {q.type === "challenge" ? (
+      {cinema ? (
+        <CinemaStage q={q} phase={phase} reveal={reveal} />
+      ) : q.type === "challenge" ? (
         <ChallengeStage q={q} phase={phase} reveal={reveal} tool={p.tool ?? null} entries={p.challengeEntries ?? []} teamName={p.teamName ?? (() => "")} now={now} remainingMs={timer.durationMs !== null ? remaining : null} />
       ) : wagerPreview ? (
         <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -100,7 +114,7 @@ export function QuestionStage(p: QuestionStageProps) {
           <p className="mt-[0.4em] max-w-[34em] text-[1.6em] text-white/75">Zet je punten in op je telefoon. Goed betekent punten erbij, fout betekent punten eraf. De vraag verschijnt zodra de tijd start.</p>
         </div>
       ) : (
-        <div className={cn("flex min-h-0 flex-1 gap-[2.4em] pt-[1.6em]", hasVisual ? "flex-row" : "flex-col")}>
+        <div className={cn("relative flex min-h-0 flex-1 gap-[2.4em] pt-[1.6em]", hasVisual ? "flex-row" : "flex-col")}>
           {/* vraagtekst */}
           <div className={cn("flex min-w-0 flex-col", hasVisual ? (bigVisual ? "w-[34%] justify-center" : "w-[44%] justify-center") : "flex-1 items-center justify-center text-center")}>
             {q.text && (
@@ -137,8 +151,13 @@ export function QuestionStage(p: QuestionStageProps) {
 
           {/* media */}
           {hasVisual && (
-            <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
+            <motion.div key={q.id + "m"} initial={motionOn ? { opacity: 0, scale: 0.94, y: 20 } : false} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.6, ease: [0.16, 1, 0.3, 1] }} className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
               {p.mediaSlot}
+              {theme === "internet" && (phase === "QUESTION_ACTIVE" || phase === "QUESTION_PAUSED") && (
+                <motion.div initial={{ opacity: 0, scale: 1.6 }} animate={{ opacity: 1, scale: 1 }} className="pointer-events-none absolute left-1/2 top-[0.6em] z-10 -translate-x-1/2">
+                  <span className="title-xl block whitespace-nowrap bg-black/80 px-[0.5em] text-[3.4em] text-offwhite" style={{ animation: "amb-glitch .35s steps(2) infinite" }}>WAT ZEGT HIJ NU?</span>
+                </motion.div>
+              )}
               {isReview && <ReviewCard review={q.review!} revealed={revealed} />}
               {needsImage && <MissingMedia kind="image" />}
               {needsVideo && <MissingMedia kind="video" />}
@@ -153,14 +172,14 @@ export function QuestionStage(p: QuestionStageProps) {
                 </div>
               )}
               {q.type === "map" && q.mapImage && <MapStage src={q.mapImage} reveal={reveal} />}
-            </div>
+            </motion.div>
           )}
         </div>
       )}
 
       {/* onderkant */}
-      {!wagerPreview && q.type !== "challenge" && (
-        <footer className="mt-[1.4em]">
+      {!wagerPreview && q.type !== "challenge" && !cinema && (
+        <footer className="relative mt-[1.4em]">
           {revealed && reveal?.revealStyle === "timeline" && reveal.revealExtra.length > 0 && <TimelineReveal items={reveal.revealExtra} />}
           {revealed && reveal?.revealStyle === "rgb" && (
             <div className="mb-[0.8em]">
@@ -231,18 +250,26 @@ export function QuestionStage(p: QuestionStageProps) {
         )}
       </div>
       {!revealed && q.type !== "challenge" && (
-        <div className="pointer-events-none absolute left-[3.2em] top-[4.4em] flex items-center gap-[0.5em] rounded-full bg-white/[0.07] px-[0.9em] py-[0.35em] text-[1.25em] font-semibold ring-1 ring-white/10">
-          <Users className="size-[1em] text-cyan" />
-          <span className="tabular">
-            {p.answeredCount}/{p.eligibleCount}
-          </span>
-          <span className="text-white/60">{unit}</span>
+        <div className="pointer-events-none absolute left-[3.2em] top-[4.4em] z-10 flex items-center gap-[0.8em]">
+          <div className="flex items-center gap-[0.5em] rounded-full bg-anthracite/90 px-[0.9em] py-[0.35em] text-[1.25em] font-semibold ring-1 ring-white/10">
+            <Users className="size-[1em] text-cyan" />
+            <motion.span key={p.answeredCount} initial={{ scale: 1.5, color: "#2BD16B" }} animate={{ scale: 1, color: "#fff" }} className="tabular">
+              {p.answeredCount}/{p.eligibleCount}
+            </motion.span>
+            <span className="text-white/60">{unit}</span>
+          </div>
+          {phase !== "QUESTION_PREVIEW" && p.teams && <LiveAnswers teams={p.teams} answeredIds={p.answeredIds ?? []} eligible={p.eligibleTeams} />}
         </div>
       )}
       {revealed && reveal && (
         <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }} className="absolute left-[3.2em] top-[4.4em] flex items-center gap-[0.5em] rounded-full bg-good/15 px-[0.9em] py-[0.35em] text-[1.25em] font-semibold text-good ring-1 ring-good/40">
           <Check className="size-[1em]" />
           {reveal.invalidated ? "Vraag vervallen" : `${reveal.correctCount} van ${reveal.totalAnswers} ${unit} goed`}
+        </motion.div>
+      )}
+      {revealed && reveal && !reveal.invalidated && reveal.totalAnswers > 0 && q.type !== "challenge" && (
+        <motion.div initial={{ opacity: 0, scale: 2, rotate: -12 }} animate={{ opacity: 1, scale: 1, rotate: -3 }} transition={{ delay: 1.1, type: "spring", stiffness: 300, damping: 15 }} className={cn("title-lg pointer-events-none absolute left-[3.2em] top-[6.6em] z-10 px-[0.5em] text-[1.6em]", reveal.correctCount / reveal.totalAnswers >= 0.5 ? "bg-good text-anthracite" : "bg-red text-offwhite")}>
+          {reveal.correctCount / reveal.totalAnswers >= 0.5 ? quip("correct", q.id) : quip("wrong", q.id)}
         </motion.div>
       )}
       {p.eligibleNames && p.eligibleNames.length > 0 && !revealed && (
@@ -258,7 +285,10 @@ export function QuestionStage(p: QuestionStageProps) {
       <AnimatePresence>
         {timeUpBanner && (
           <motion.div initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 20 }} className="pointer-events-none absolute inset-0 grid place-items-center">
-            <div className="title-xl rotate-[-4deg] bg-red px-[0.8em] py-[0.1em] text-[7.4em] text-offwhite shadow-[0_30px_80px_-20px_#E60026] [clip-path:polygon(4%_0,100%_0,96%_100%,0_100%)]">TIJD IS OM!</div>
+            <div className="flex flex-col items-center">
+              <div className="title-xl rotate-[-4deg] bg-red px-[0.8em] py-[0.1em] text-[7.4em] text-offwhite shadow-[0_30px_80px_-20px_#E60026] [clip-path:polygon(4%_0,100%_0,96%_100%,0_100%)]">Tijd is om!</div>
+              {quip("timeUp", q.id) !== "TIJD IS OM!" && <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="title-lg mt-[0.4em] rotate-[-2deg] bg-anthracite px-[0.6em] text-[2.6em] text-gold">{quip("timeUp", q.id)}</motion.p>}
+            </div>
           </motion.div>
         )}
         {phase === "REVIEW" && (
@@ -310,7 +340,7 @@ function ChoiceCards({ q, reveal, eliminated, showCounts }: { q: PublicQuestion;
             layout
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: dim ? 0.28 : 1, y: 0, scale: correct ? 1.025 : 1, filter: dim ? "saturate(.25)" : "saturate(1)" }}
-            transition={{ delay: reveal ? 0 : 0.15 + i * 0.08, type: "spring", stiffness: 260, damping: 26 }}
+            transition={{ delay: reveal ? 0 : 0.9 + i * 0.18, type: "spring", stiffness: 260, damping: 26 }}
             className={cn("relative flex items-center gap-[0.9em] overflow-hidden rounded-[1.1em] px-[1.1em] text-white", hasImages ? "min-h-[8.5em] py-[0.6em]" : "min-h-[4.6em] py-[0.7em]")}
             style={{
               background: correct ? "linear-gradient(140deg, #2BD16B, #0f9e67)" : `linear-gradient(140deg, ${st.color}, ${st.deep})`,

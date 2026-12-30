@@ -2,7 +2,7 @@
 // De herstarttest (traditional.mjs) herstart de server zelf en draait daarom alleen met E2E_RESTART=1.
 import { spawnSync } from "node:child_process";
 
-const suites = ["flow.mjs", "mechanics.mjs", "load.mjs", ...(process.env.E2E_RESTART ? ["traditional.mjs"] : []), ...(process.env.E2E_BROWSER === "0" ? [] : ["ui.mjs"])];
+const suites = ["flow.mjs", "mechanics.mjs", "load.mjs", ...(process.env.E2E_RESTART ? ["traditional.mjs"] : []), ...(process.env.E2E_BROWSER === "0" ? [] : ["ui.mjs", "psmr.mjs", "show.mjs"])];
 const summary = [];
 for (const s of suites) {
   console.log(`\n▶ ${s}`);

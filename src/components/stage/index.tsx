@@ -5,6 +5,7 @@ import * as Icons from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { brand, ANSWER_STYLES } from "@/config/brand";
 import { cn } from "@/components/ui";
+import { DiscoBall, SkylineRiders } from "./ambient";
 import { EINDHOVEN_AVATARS, Fireworks, LightBeams, PsmrWordmark, Skyline, VMark } from "./eindhoven";
 export { EINDHOVEN_AVATARS, Fireworks, LightBeams, PsmrWordmark, Skyline, VMark };
 
@@ -37,6 +38,8 @@ export function StageBackground({ accent = "#E60026", image, intensity = 1, beam
       {beams && <LightBeams color={accent} />}
       {fireworks && <Fireworks className="text-[1.1vw]" />}
       {skyline && <Skyline className="absolute inset-x-0 bottom-0 h-[26%] opacity-90" glow={accent} />}
+      {skyline && beams && <SkylineRiders />}
+      {skyline && beams && <DiscoBall className="right-[6%] top-0 text-[1.1vw]" />}
       <div className="absolute inset-0" style={{ background: "radial-gradient(130% 100% at 50% 40%, transparent 55%, rgba(0,0,0,.7) 100%)" }} />
     </div>
   );
@@ -120,11 +123,11 @@ export function AvatarIcon({ avatar, className }: { avatar: string; className?: 
 export function timerColor(frac: number, secs?: number | null) {
   if (secs !== undefined && secs !== null) {
     if (secs <= 5) return "#FF3347";
-    if (secs <= 10) return "#F5C542";
+    if (secs <= 10) return "#FF8A1F";
     return "#F7F5F0";
   }
   if (frac > 0.5) return "#F7F5F0";
-  if (frac > 0.25) return "#F5C542";
+  if (frac > 0.25) return "#FF8A1F";
   return "#FF3347";
 }
 

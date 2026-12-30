@@ -5,7 +5,8 @@ import { Check, Clock, ImageOff, Star, VideoOff, X, Minus } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Phase, PublicQuestion, RevealInfo, ToolState } from "@/shared/game";
 import { cn } from "@/components/ui";
-import { TeamAvatar } from "@/components/stage";
+import { TeamAvatar, fireConfetti } from "@/components/stage";
+import { quip } from "@/shared/quips";
 
 /* ------------------------------------------------------------------ */
 /* Bedragen en getallen                                                 */
@@ -44,7 +45,7 @@ export function MissingMedia({ kind }: { kind: "image" | "video" }) {
 
 export function ReviewCard({ review, revealed }: { review: NonNullable<PublicQuestion["review"]>; revealed: boolean }) {
   return (
-    <motion.article initial={{ opacity: 0, rotate: -3, y: 30 }} animate={{ opacity: 1, rotate: -1.5, y: 0 }} transition={{ type: "spring", stiffness: 140, damping: 16 }} className="relative w-full max-w-[38em] bg-offwhite p-[1.8em] text-anthracite shadow-[0_2em_4em_-1em_rgba(0,0,0,.7)]">
+    <motion.article initial={{ opacity: 0, rotate: 14, x: "70%", y: -40 }} animate={{ opacity: 1, rotate: -1.5, x: 0, y: 0 }} transition={{ type: "spring", stiffness: 110, damping: 15 }} className="relative w-full max-w-[38em] bg-offwhite p-[1.8em] text-anthracite shadow-[0_2em_4em_-1em_rgba(0,0,0,.7)]">
       <div className="flex items-center gap-[0.8em]">
         <span className="grid size-[3em] place-items-center rounded-full bg-anthracite text-[1.2em] font-bold text-offwhite">{(review.author || "?").slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0">
@@ -53,13 +54,27 @@ export function ReviewCard({ review, revealed }: { review: NonNullable<PublicQue
         </div>
       </div>
       <div className="mt-[0.9em] flex items-center gap-[0.2em]">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Star key={i} className="size-[1.7em]" style={i < review.stars ? { color: "#E89A00", fill: "#E89A00" } : { color: "#c9c5bb" }} />
-        ))}
+        {Array.from({ length: 5 }).map((_, i) =>
+          i < review.stars ? (
+            <Star key={i} className="size-[1.7em]" style={{ color: "#E89A00", fill: "#E89A00" }} />
+          ) : (
+            // sterren doven één voor één, tot er één overblijft
+            <motion.span key={i} initial={{ scale: 1, opacity: 1 }} animate={{ scale: [1, 1.35, 0.8], opacity: [1, 1, 0.35] }} transition={{ delay: 0.9 + (4 - i) * 0.4, duration: 0.5 }}>
+              <motion.span initial={{ color: "#E89A00" }} animate={{ color: "#c9c5bb" }} transition={{ delay: 1 + (4 - i) * 0.4, duration: 0.2 }} className="block">
+                <Star className="size-[1.7em]" />
+              </motion.span>
+            </motion.span>
+          ),
+        )}
         <span className="title-lg ml-[0.5em] text-[1.5em]">{revealed ? review.title : "Locatie geheim"}</span>
       </div>
       <p className="mt-[0.8em] text-pretty text-[1.55em] leading-snug">“{review.text}”</p>
       {review.disclaimer && <p className="mt-[1em] border-t border-black/10 pt-[0.6em] text-[0.95em] text-black/50">{review.disclaimer}</p>}
+      {revealed && (
+        <motion.div initial={{ scale: 3, rotate: -30, opacity: 0 }} animate={{ scale: 1, rotate: -12, opacity: 0.92 }} transition={{ delay: 0.3, type: "spring", stiffness: 300, damping: 14 }} className="title-xl pointer-events-none absolute -right-[0.6em] -top-[0.8em] border-[0.15em] border-red px-[0.4em] text-[3.2em] text-red mix-blend-multiply">
+          NOOIT MEER!
+        </motion.div>
+      )}
     </motion.article>
   );
 }
@@ -175,7 +190,7 @@ export function ChallengeStage({ q, phase, reveal, tool, entries, teamName, now,
   const choosing = phase === "QUESTION_ACTIVE" || phase === "QUESTION_PAUSED";
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[2.4em] pt-[1.4em]">
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-col">
         <h1 className="title-xl text-balance text-[5.4em] text-offwhite">{q.text}</h1>
         {c?.criteria && (
           <div className="mt-[0.8em] border-l-[0.35em] border-red bg-white/[0.05] px-[1em] py-[0.7em]">
@@ -184,6 +199,11 @@ export function ChallengeStage({ q, phase, reveal, tool, entries, teamName, now,
           </div>
         )}
         {c?.materials && <p className="mt-[0.7em] text-[1.25em] text-white/60">Benodigd: {c.materials}</p>}
+        {q.image && phase !== "QUESTION_PREVIEW" && (
+          <div className="mt-[1em] flex min-h-0 flex-1 basis-0">
+            <ChallengeImage src={q.image} />
+          </div>
+        )}
         <div className="mt-auto flex gap-[0.7em] pt-[1em]">
           <PointChip tone="good" label="Geslaagd" value={`+${q.points}`} />
           <PointChip tone="bad" label="Mislukt" value={`−${q.penalty}`} />
@@ -207,7 +227,9 @@ export function ChallengeStage({ q, phase, reveal, tool, entries, teamName, now,
             </div>
           </div>
         ) : reveal ? (
-          <ChallengeResults reveal={reveal} />
+          <ChallengeResults reveal={reveal} seed={q.id} />
+        ) : phase === "QUESTION_PREVIEW" && q.image ? (
+          <ChallengeImage src={q.image} />
         ) : (
           <>
             {c && c.tool !== "none" && <ToolPanel q={q} tool={tool} teamName={teamName} now={now} />}
@@ -241,17 +263,40 @@ function PointChip({ tone, label, value }: { tone: "good" | "bad" | "neutral"; l
   );
 }
 
-function ChallengeResults({ reveal }: { reveal: RevealInfo }) {
+function ChallengeImage({ src }: { src: string }) {
+  return (
+    <motion.div initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }} className={cn("relative grid min-h-0 place-items-center overflow-hidden bg-black ring-1 ring-white/10", "flex-1")}>
+      <motion.img src={src} alt="" className="absolute inset-0 size-full object-contain" animate={{ scale: [1, 1.035] }} transition={{ duration: 14, repeat: Infinity, repeatType: "mirror", ease: "linear" }} />
+      <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_6em_rgba(0,0,0,.8)]" />
+    </motion.div>
+  );
+}
+
+function ChallengeResults({ reveal, seed }: { reveal: RevealInfo; seed: string }) {
   const rows = reveal.challengeResults.filter((r) => r.join);
+  const passed = rows.filter((r) => r.result === "passed").length;
+  const failed = rows.filter((r) => r.result === "failed").length;
+  useEffect(() => {
+    if (passed) void fireConfetti("small");
+  }, [passed]);
   return (
     <div className="min-h-0 flex-1 overflow-hidden">
-      <p className="label-caps text-[1.1em] text-white/55">Uitslag</p>
+      {(passed > 0 || failed > 0) && (
+        <motion.div initial={{ scale: 2.4, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -4, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className={cn("title-xl mb-[0.4em] w-fit px-[0.5em] text-[3.6em] leading-tight", passed ? "bg-good text-anthracite" : "bg-red text-offwhite")}>
+          {passed ? quip("challengePass", seed) : quip("challengeFail", seed)}
+        </motion.div>
+      )}
+      <p className="label-caps text-[1.1em] text-white/55">
+        Uitslag · {passed} geslaagd · {failed} mislukt
+      </p>
       <div className="mt-[0.5em] grid grid-cols-2 gap-[0.5em]">
         {rows.map((r, i) => (
           <motion.div key={r.teamId} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 + i * 0.08 }} className={cn("flex items-center gap-[0.5em] px-[0.6em] py-[0.35em] text-[1.25em] font-semibold", r.result === "passed" ? "bg-good/20 ring-1 ring-good/50" : r.result === "failed" ? "bg-bad/20 ring-1 ring-bad/50" : "bg-white/[0.06]")}>
             {r.result === "passed" ? <Check className="size-[1.1em] text-good" /> : r.result === "failed" ? <X className="size-[1.1em] text-bad" /> : <Minus className="size-[1.1em] text-white/50" />}
             <span className="truncate">{r.name}</span>
-            <span className="title-lg ml-auto">{r.result === "passed" ? "Geslaagd" : r.result === "failed" ? "Mislukt" : "Niet beoordeeld"}</span>
+            <motion.span initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.5 + i * 0.12, type: "spring", stiffness: 400, damping: 16 }} className={cn("title-lg ml-auto px-[0.3em]", r.result === "passed" ? "bg-good text-anthracite" : r.result === "failed" ? "bg-red text-offwhite" : "")}>
+              {r.result === "passed" ? "GESLAAGD" : r.result === "failed" ? "MISLUKT" : "Niet beoordeeld"}
+            </motion.span>
           </motion.div>
         ))}
         {!rows.length && <p className="text-[1.3em] text-white/55">Geen enkel team waagde zich eraan.</p>}

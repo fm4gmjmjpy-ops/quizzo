@@ -31,6 +31,7 @@ import { Badge, Button, Field, Input, Modal, Toggle, cn } from "@/components/ui"
 import { WRAPPED_KEYS } from "@/shared/game";
 import { useLive } from "./ctx";
 import { ChallengeControls } from "./ChallengeControls";
+import { AdjesControls } from "./AdjesControls";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -103,6 +104,20 @@ export function PhaseControls() {
         )}
         <Button variant="danger" onClick={() => send({ type: "close" })} icon={<Square className="size-4" />}>
           Antwoorden sluiten
+        </Button>
+      </Group>,
+    );
+  }
+
+  if (p === "ADJES") groups.push(<AdjesControls key="adjes" />);
+  if (p === "ROUND_END" && h.settings.mechanics.adjes) {
+    groups.push(
+      <Group key="adjes-start" title="De Adjes-afrekening">
+        <Button variant="primary" onClick={() => send({ type: "adjes", op: "start" })} icon={<Sparkles className="size-4" />}>
+          Afrekening starten
+        </Button>
+        <Button onClick={() => send({ type: "adjes", op: "skip" })} icon={<SkipForward className="size-4" />}>
+          Overslaan deze ronde
         </Button>
       </Group>,
     );
