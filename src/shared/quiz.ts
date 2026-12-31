@@ -245,7 +245,7 @@ export type Question = z.infer<typeof QuestionSchema>;
 
 export const ROUND_COLORS = ["#E60026", "#F7F5F0", "#FF3D5A", "#F5C542", "#2BD16B", "#FF7A1A"] as const;
 
-export const ROUND_THEMES = ["auto", "kennis", "internet", "nutteloos", "hollywood", "markt", "review", "jaar", "challenge"] as const;
+export const ROUND_THEMES = ["auto", "kennis", "internet", "nutteloos", "hollywood", "markt", "review", "jaar", "challenge", "bologna"] as const;
 export const ROUND_THEME_LABELS: Record<(typeof ROUND_THEMES)[number], string> = {
   auto: "Automatisch",
   kennis: "Algemene kennis (lampen)",
@@ -256,6 +256,7 @@ export const ROUND_THEME_LABELS: Record<(typeof ROUND_THEMES)[number], string> =
   review: "Reviews (sterren)",
   jaar: "Jaaroverzicht (kalender)",
   challenge: "Challenges (stopwatch)",
+  bologna: "Bologna (torens en portici)",
 };
 
 export const RoundSchema = z.object({
@@ -335,6 +336,10 @@ export const QuizSettings = z.object({
   motion: z.enum(["full", "reduced", "off"]).default("full"),
   /** ondertitel en datum op het openingsscherm */
   subtitle: z.string().max(120).default(""),
+  /** editie (huisstijl van scherm en telefoons): Huize PSMR (Eindhoven) of La Grande Notte (Bologna) */
+  edition: z.enum(["psmr", "bologna"]).default("psmr"),
+  /** taal van presentatiescherm, telefoons en regiepaneel */
+  language: z.enum(["nl", "en"]).default("nl"),
   /** vooraf ingestelde beslissingsvragen */
   tiebreakers: z.array(z.object({ text: z.string().max(600), value: z.number(), unit: z.string().max(30).default("") })).max(10).default([]),
   /** extra speelmechanieken (allemaal standaard uit) */
@@ -566,7 +571,11 @@ export function formatNumber(n: number) {
 export const AVATARS = [
   "fatbike", "frikandelbroodje", "lichttoren", "fiets", "discobal", "worstenbroodje", "confettikanon", "studentenhuis", "bierglas", "verkeerskegel",
   "crown", "flame", "zap", "star", "rocket", "music", "trophy", "pizza", "ghost", "gem",
+  "vespa", "spritz", "torri", "pasta", "espresso", "gelato", "mandolino", "colosseo", "limone", "fuoco",
 ] as const;
 export type Avatar = (typeof AVATARS)[number];
+/** de keuze per editie (de Nederlandse quiz houdt exact de oude 20) */
+export const AVATARS_PSMR = AVATARS.slice(0, 20);
+export const AVATARS_BOLOGNA = ["vespa", "spritz", "torri", "pasta", "espresso", "gelato", "mandolino", "limone", "fuoco", "colosseo", "pizza", "crown", "star", "music", "trophy", "gem", "ghost", "rocket", "flame", "zap"] as const satisfies readonly Avatar[];
 
 export const REACTIONS = ["👏", "😂", "🔥", "😮", "😱", "❤️"] as const;

@@ -11,6 +11,7 @@ import { parseNumber } from "@/shared/normalize";
 import { ANSWER_STYLES } from "@/config/brand";
 import { AnswerShape } from "@/components/stage";
 import { cn } from "@/components/ui";
+import { useT } from "@/components/i18n";
 
 export interface AnswerInputProps {
   q: PublicQuestion;
@@ -48,7 +49,8 @@ export function AnswerInput(props: AnswerInputProps) {
   }
 }
 
-function SubmitButton({ disabled, busy, label = "Insturen", done }: { disabled?: boolean; busy?: boolean; label?: string; done?: boolean }) {
+function SubmitButton({ disabled, busy, label, done }: { disabled?: boolean; busy?: boolean; label?: string; done?: boolean }) {
+  const t = useT();
   return (
     <button
       type="submit"
@@ -58,7 +60,7 @@ function SubmitButton({ disabled, busy, label = "Insturen", done }: { disabled?:
         done ? "bg-white/10 text-white" : "bg-cyan text-ink shadow-[0_12px_36px_-14px_#F7F5F0]",
       )}
     >
-      {done ? <Check className="size-5" /> : <Send className="size-5" />} {busy ? "Versturen…" : label}
+      {done ? <Check className="size-5" /> : <Send className="size-5" />} {busy ? t("Versturen…") : (label ?? t("Insturen"))}
     </button>
   );
 }
@@ -66,6 +68,7 @@ function SubmitButton({ disabled, busy, label = "Insturen", done }: { disabled?:
 /* ---------------- challenge: meedoen of overslaan ---------------- */
 
 function ChallengeInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const chosen: boolean | undefined = initial?.join;
   const c = q.challenge;
   const btn = (join: boolean) => {
@@ -84,8 +87,8 @@ function ChallengeInput({ q, initial, disabled, busy, onSubmit }: AnswerInputPro
           on && "ring-4 ring-white",
         )}
       >
-        {join ? "Wij doen mee" : "Wij slaan over"}
-        <span className="mt-1 font-sans text-sm font-semibold normal-case not-italic opacity-85">{join ? `+${q.points} bij geslaagd · −${q.penalty} bij mislukt` : "0 punten"}</span>
+        {join ? t("Wij doen mee") : t("Wij slaan over")}
+        <span className="mt-1 font-sans text-sm font-semibold normal-case not-italic opacity-85">{join ? t("+{p} bij geslaagd · −{n} bij mislukt", { p: q.points, n: q.penalty }) : t("0 punten")}</span>
       </motion.button>
     );
   };
@@ -101,6 +104,7 @@ function ChallengeInput({ q, initial, disabled, busy, onSubmit }: AnswerInputPro
 /* ---------------- meerkeuze / waar-niet-waar ---------------- */
 
 function ChoiceInput({ q, initial, disabled, busy, hidden = [], onSubmit, grid }: AnswerInputProps & { grid?: boolean }) {
+  const t = useT();
   const [sel, setSel] = useState<string[]>(initial?.choice ?? []);
   useEffect(() => setSel(initial?.choice ?? []), [JSON.stringify(initial?.choice ?? [])]);
   const submitted: string[] = initial?.choice ?? [];
@@ -112,7 +116,7 @@ function ChoiceInput({ q, initial, disabled, busy, hidden = [], onSubmit, grid }
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {q.multi && <p className="text-center text-sm font-medium text-white/70">Meerdere antwoorden mogelijk. Kies en verstuur.</p>}
+      {q.multi && <p className="text-center text-sm font-medium text-white/70">{t("Meerdere antwoorden mogelijk. Kies en verstuur.")}</p>}
       <div className={cn("grid min-h-0 flex-1 gap-3", grid && q.options.length > 2 ? "grid-cols-2 grid-rows-2" : "grid-rows-2")}>
         {q.options.map((o, i) => {
           const st = tf ? (o.id === "true" || o.id === "higher" ? ANSWER_STYLES[3] : ANSWER_STYLES[0]) : ANSWER_STYLES[i];
@@ -127,7 +131,7 @@ function ChoiceInput({ q, initial, disabled, busy, hidden = [], onSubmit, grid }
               whileTap={{ scale: 0.95 }}
               onClick={() => toggle(o.id)}
               aria-pressed={chosen}
-              aria-label={`${tf ? "" : `Antwoord ${st.letter}, ${st.name}: `}${o.text}`}
+              aria-label={`${tf ? "" : `${t("Antwoord")} ${st.letter}, ${st.name}: `}${o.text}`}
               className={cn(
                 "relative flex min-h-[84px] flex-col items-start justify-between overflow-hidden rounded-3xl p-4 text-left text-white transition-[opacity,filter,box-shadow]",
                 isHidden && "opacity-15 grayscale",
@@ -165,7 +169,7 @@ function ChoiceInput({ q, initial, disabled, busy, hidden = [], onSubmit, grid }
             if (sel.length) onSubmit({ choice: sel });
           }}
         >
-          <SubmitButton disabled={disabled || !sel.length} busy={busy} done={JSON.stringify([...sel].sort()) === JSON.stringify([...submitted].sort()) && submitted.length > 0} label={submitted.length ? "Wijziging insturen" : "Insturen"} />
+          <SubmitButton disabled={disabled || !sel.length} busy={busy} done={JSON.stringify([...sel].sort()) === JSON.stringify([...submitted].sort()) && submitted.length > 0} label={submitted.length ? t("Wijziging insturen") : t("Insturen")} />
         </form>
       )}
     </div>
@@ -175,6 +179,7 @@ function ChoiceInput({ q, initial, disabled, busy, hidden = [], onSubmit, grid }
 /* ---------------- open ---------------- */
 
 function TextInput({ initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const [text, setText] = useState<string>(initial?.text ?? "");
   const sent = initial?.text ?? "";
   return (
@@ -190,14 +195,14 @@ function TextInput({ initial, disabled, busy, onSubmit }: AnswerInputProps) {
         onChange={(e) => setText(e.target.value)}
         maxLength={200}
         disabled={disabled}
-        placeholder="Typ je antwoord"
+        placeholder={t("Typ je antwoord")}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="send"
         className="h-16 w-full rounded-2xl bg-white/[0.08] px-5 text-xl font-semibold text-white ring-1 ring-white/15 placeholder:text-white/35 focus:outline-none focus:ring-2 focus:ring-cyan disabled:opacity-60"
       />
-      <SubmitButton disabled={disabled || !text.trim()} busy={busy} done={!!sent && sent === text.trim()} label={sent ? (sent === text.trim() ? "Ingestuurd" : "Wijziging insturen") : "Insturen"} />
+      <SubmitButton disabled={disabled || !text.trim()} busy={busy} done={!!sent && sent === text.trim()} label={sent ? (sent === text.trim() ? t("Ingestuurd") : t("Wijziging insturen")) : t("Insturen")} />
     </form>
   );
 }
@@ -205,6 +210,7 @@ function TextInput({ initial, disabled, busy, onSubmit }: AnswerInputProps) {
 /* ---------------- getal ---------------- */
 
 function NumberInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const [raw, setRaw] = useState<string>(initial?.raw ?? (initial?.value != null ? String(initial.value).replace(".", ",") : ""));
   const parsed = parseNumber(raw);
   const fmt = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 6 });
@@ -228,8 +234,8 @@ function NumberInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps)
         />
         {q.unit && <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-lg text-white/50">{q.unit}</span>}
       </div>
-      <p className="h-5 text-center text-sm text-white/60">{raw ? (parsed === null ? "Dit is geen geldig getal" : `Je antwoord: ${fmt.format(parsed)}${q.unit ? " " + q.unit : ""}`) : "Komma of punt mag allebei"}</p>
-      <SubmitButton disabled={disabled || parsed === null} busy={busy} done={initial?.value === parsed && parsed !== null} label={initial ? (initial.value === parsed ? "Ingestuurd" : "Wijziging insturen") : "Insturen"} />
+      <p className="h-5 text-center text-sm text-white/60">{raw ? (parsed === null ? t("Dit is geen geldig getal") : `${t("Jouw antwoord:")} ${fmt.format(parsed)}${q.unit ? " " + q.unit : ""}`) : t("Komma of punt mag allebei")}</p>
+      <SubmitButton disabled={disabled || parsed === null} busy={busy} done={initial?.value === parsed && parsed !== null} label={initial ? (initial.value === parsed ? t("Ingestuurd") : t("Wijziging insturen")) : t("Insturen")} />
     </form>
   );
 }
@@ -237,6 +243,7 @@ function NumberInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps)
 /* ---------------- volgorde ---------------- */
 
 function SortRow({ id, text, index, total, move, disabled }: { id: string; text: string; index: number; total: number; move: (from: number, to: number) => void; disabled?: boolean }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
   return (
     <li
@@ -244,16 +251,16 @@ function SortRow({ id, text, index, total, move, disabled }: { id: string; text:
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("flex items-center gap-2 rounded-2xl bg-white/[0.08] p-2 pl-1 ring-1 ring-white/10", isDragging && "z-10 bg-volt/40 ring-volt")}
     >
-      <button type="button" className="touch-none cursor-grab p-2 text-white/50" aria-label={`Versleep ${text}`} {...attributes} {...listeners}>
+      <button type="button" className="touch-none cursor-grab p-2 text-white/50" aria-label={t("Versleep {x}", { x: text })} {...attributes} {...listeners}>
         <GripVertical className="size-5" />
       </button>
       <span className="font-display w-7 text-center text-lg font-bold text-cyan">{index + 1}</span>
       <span className="min-w-0 flex-1 font-semibold leading-tight">{text}</span>
       <div className="flex">
-        <button type="button" disabled={disabled || index === 0} onClick={() => move(index, index - 1)} className="rounded-lg p-2 text-white/70 disabled:opacity-20" aria-label="Omhoog">
+        <button type="button" disabled={disabled || index === 0} onClick={() => move(index, index - 1)} className="rounded-lg p-2 text-white/70 disabled:opacity-20" aria-label={t("Omhoog")}>
           <ArrowUp className="size-5" />
         </button>
-        <button type="button" disabled={disabled || index === total - 1} onClick={() => move(index, index + 1)} className="rounded-lg p-2 text-white/70 disabled:opacity-20" aria-label="Omlaag">
+        <button type="button" disabled={disabled || index === total - 1} onClick={() => move(index, index + 1)} className="rounded-lg p-2 text-white/70 disabled:opacity-20" aria-label={t("Omlaag")}>
           <ArrowDown className="size-5" />
         </button>
       </div>
@@ -262,6 +269,7 @@ function SortRow({ id, text, index, total, move, disabled }: { id: string; text:
 }
 
 function OrderInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const [order, setOrder] = useState<string[]>(initial?.order ?? q.items.map((i) => i.id));
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const move = (from: number, to: number) => setOrder((o) => arrayMove(o, from, to));
@@ -278,7 +286,7 @@ function OrderInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) 
         onSubmit({ order });
       }}
     >
-      <p className="text-sm text-white/60">Sleep de items of gebruik de pijltjes.</p>
+      <p className="text-sm text-white/60">{t("Sleep de items of gebruik de pijltjes.")}</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol className="flex flex-col gap-2">
@@ -288,7 +296,7 @@ function OrderInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) 
           </ol>
         </SortableContext>
       </DndContext>
-      <SubmitButton disabled={disabled} busy={busy} done={same} label={initial ? (same ? "Ingestuurd" : "Wijziging insturen") : "Volgorde insturen"} />
+      <SubmitButton disabled={disabled} busy={busy} done={same} label={initial ? (same ? t("Ingestuurd") : t("Wijziging insturen")) : t("Volgorde insturen")} />
     </form>
   );
 }
@@ -296,6 +304,7 @@ function OrderInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) 
 /* ---------------- lijst ---------------- */
 
 function ListInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const [items, setItems] = useState<string[]>(() => {
     const base: string[] = initial?.items ?? [];
     return Array.from({ length: q.listCount }, (_, i) => base[i] ?? "");
@@ -324,7 +333,7 @@ function ListInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
         </div>
       ))}
       <div className="mt-1">
-        <SubmitButton disabled={disabled || !filled} busy={busy} done={!!initial && JSON.stringify(initial.items) === JSON.stringify(items.map((x) => x.trim()))} label={initial ? "Wijziging insturen" : "Lijst insturen"} />
+        <SubmitButton disabled={disabled || !filled} busy={busy} done={!!initial && JSON.stringify(initial.items) === JSON.stringify(items.map((x) => x.trim()))} label={initial ? t("Wijziging insturen") : t("Lijst insturen")} />
       </div>
     </form>
   );
@@ -333,6 +342,7 @@ function ListInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
 /* ---------------- combineren ---------------- */
 
 function MatchInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const [pairs, setPairs] = useState<Record<string, string>>(initial?.pairs ?? {});
   const used = new Set(Object.values(pairs));
   return (
@@ -373,7 +383,7 @@ function MatchInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) 
         </div>
       ))}
       <div className="mt-1">
-        <SubmitButton disabled={disabled || !Object.keys(pairs).length} busy={busy} done={!!initial && JSON.stringify(initial.pairs) === JSON.stringify(pairs)} label={initial ? "Wijziging insturen" : "Koppelingen insturen"} />
+        <SubmitButton disabled={disabled || !Object.keys(pairs).length} busy={busy} done={!!initial && JSON.stringify(initial.pairs) === JSON.stringify(pairs)} label={initial ? t("Wijziging insturen") : t("Koppelingen insturen")} />
       </div>
     </form>
   );
@@ -382,6 +392,7 @@ function MatchInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) 
 /* ---------------- kaart ---------------- */
 
 function MapInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
+  const t = useT();
   const [pt, setPt] = useState<{ x: number; y: number } | null>(initial ?? null);
   const ref = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(0.6);
@@ -393,7 +404,7 @@ function MapInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
         if (pt) onSubmit(pt);
       }}
     >
-      <p className="text-sm text-white/60">Tik op de kaart om je antwoord te plaatsen.</p>
+      <p className="text-sm text-white/60">{t("Tik op de kaart om je antwoord te plaatsen.")}</p>
       <div
         ref={ref}
         className="relative w-full cursor-crosshair overflow-hidden rounded-2xl ring-1 ring-white/15"
@@ -410,7 +421,7 @@ function MapInput({ q, initial, disabled, busy, onSubmit }: AnswerInputProps) {
           <MapPin className="absolute size-9 -translate-x-1/2 -translate-y-full fill-pink text-white drop-shadow-lg" style={{ left: `${pt.x}%`, top: `${(pt.y / (100 * aspect)) * 100}%` }} />
         )}
       </div>
-      <SubmitButton disabled={disabled || !pt} busy={busy} done={!!initial && pt?.x === initial.x && pt?.y === initial.y} label={initial ? "Wijziging insturen" : "Locatie insturen"} />
+      <SubmitButton disabled={disabled || !pt} busy={busy} done={!!initial && pt?.x === initial.x && pt?.y === initial.y} label={initial ? t("Wijziging insturen") : t("Locatie insturen")} />
     </form>
   );
 }

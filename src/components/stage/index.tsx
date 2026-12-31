@@ -8,6 +8,12 @@ import { cn } from "@/components/ui";
 import { DiscoBall, SkylineRiders } from "./ambient";
 import { EINDHOVEN_AVATARS, Fireworks, LightBeams, PsmrWordmark, Skyline, VMark } from "./eindhoven";
 export { EINDHOVEN_AVATARS, Fireworks, LightBeams, PsmrWordmark, Skyline, VMark };
+import { useEdition } from "@/components/i18n";
+import { BolognaBackground, BolognaWordmark, BOLOGNA_AVATARS } from "./bologna";
+export { BOLOGNA_AVATARS };
+export function avatarLabel(a: string) {
+  return EINDHOVEN_AVATARS[a]?.label ?? BOLOGNA_AVATARS[a]?.label ?? a;
+}
 
 /* ------------------------------------------------------------------ */
 /* Logo: het woordmerk. Iedere O wordt een 'timer-ring'.               */
@@ -15,6 +21,8 @@ export { EINDHOVEN_AVATARS, Fireworks, LightBeams, PsmrWordmark, Skyline, VMark 
 
 export function Logo({ className, size = "md", src }: { className?: string; size?: "sm" | "md" | "lg" | "xl" | "hero"; src?: string | null }) {
   const sizes = { sm: "text-2xl", md: "text-4xl", lg: "text-6xl", xl: "text-8xl", hero: "text-[clamp(4rem,15vw,12rem)]" };
+  const edition = useEdition();
+  if (edition === "bologna" && !src) return <BolognaWordmark className={cn(sizes[size], className)} compact={size === "sm"} />;
   const url = src || brand.logoUrl;
   if (url) return <img src={url} alt={brand.appName} className={cn("h-[1em] w-auto object-contain", sizes[size], className)} />;
   return <PsmrWordmark className={cn(sizes[size], className)} withHouse={size !== "sm"} />;
@@ -25,6 +33,8 @@ export function Logo({ className, size = "md", src }: { className?: string; size
 /* ------------------------------------------------------------------ */
 
 export function StageBackground({ accent = "#E60026", image, intensity = 1, beams = true, skyline = true, fireworks = false, className }: { accent?: string; image?: string | null; intensity?: number; beams?: boolean; skyline?: boolean; fireworks?: boolean; className?: string }) {
+  const edition = useEdition();
+  if (edition === "bologna") return <BolognaBackground image={image} intensity={intensity} beams={beams} skyline={skyline} fireworks={fireworks} className={className} />;
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden bg-[#0d0d0d]", className)}>
       {image && <img src={image} alt="" className="absolute inset-0 size-full object-cover opacity-30" />}
@@ -91,6 +101,13 @@ const AVATAR_ICONS: Record<string, keyof typeof Icons> = {
 };
 const AVATAR_COLORS = ["#E60026", "#B8001E", "#2E2E2E", "#3A3A3A", "#C98A00", "#1F5BC6", "#0E8FA8", "#7A0014"];
 
+const BO_AVATAR_COLORS = ["#B83B2D", "#FF681F", "#18764A", "#471522", "#C9902A", "#2B3A78", "#8E2C48", "#0F5C3A"];
+function hashOf(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+
 export function avatarColor(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -98,8 +115,9 @@ export function avatarColor(name: string) {
 }
 
 export function TeamAvatar({ avatar, photo, name = "", size = 40, className, ring }: { avatar: string; photo?: string | null; name?: string; size?: number | string; className?: string; ring?: string }) {
-  const Icon = (EINDHOVEN_AVATARS[avatar]?.Icon ?? (Icons as any)[AVATAR_ICONS[avatar] ?? "Star"]) as Icons.LucideIcon;
-  const color = avatarColor(avatar + name);
+  const Icon = (EINDHOVEN_AVATARS[avatar]?.Icon ?? BOLOGNA_AVATARS[avatar]?.Icon ?? (Icons as any)[AVATAR_ICONS[avatar] ?? "Star"]) as Icons.LucideIcon;
+  const edition = useEdition();
+  const color = (edition === "bologna" ? BO_AVATAR_COLORS : null)?.[hashOf(avatar + name) % BO_AVATAR_COLORS.length] ?? avatarColor(avatar + name);
   return (
     <span
       className={cn("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full", className)}
@@ -111,7 +129,7 @@ export function TeamAvatar({ avatar, photo, name = "", size = 40, className, rin
 }
 
 export function AvatarIcon({ avatar, className }: { avatar: string; className?: string }) {
-  const Icon = (EINDHOVEN_AVATARS[avatar]?.Icon ?? (Icons as any)[AVATAR_ICONS[avatar] ?? "Star"]) as Icons.LucideIcon;
+  const Icon = (EINDHOVEN_AVATARS[avatar]?.Icon ?? BOLOGNA_AVATARS[avatar]?.Icon ?? (Icons as any)[AVATAR_ICONS[avatar] ?? "Star"]) as Icons.LucideIcon;
   return <Icon className={className} />;
 }
 
@@ -195,7 +213,14 @@ export async function fireConfetti(kind: "gold" | "party" | "small" | "phone" = 
     confetti({ particleCount: 60, spread: 70, startVelocity: 38, origin: { y: 0.15 }, colors: c, disableForReducedMotion: true, zIndex: 1 });
     return;
   }
-  const colors = kind === "gold" ? ["#F5C542", "#FFE58A", "#E60026", "#FFF4C2"] : ["#E60026", "#F7F5F0", "#F5C542", "#ffffff"];
+  const bo = typeof document !== "undefined" && !!document.querySelector('[data-edition="bologna"]');
+  const colors = bo
+    ? kind === "gold"
+      ? ["#FFD166", "#FFE9A8", "#FF681F", "#FFF1D6"]
+      : ["#FF681F", "#FFF1D6", "#FFD166", "#18764A", "#B83B2D"]
+    : kind === "gold"
+      ? ["#F5C542", "#FFE58A", "#E60026", "#FFF4C2"]
+      : ["#E60026", "#F7F5F0", "#F5C542", "#ffffff"];
   if (kind === "small") {
     confetti({ particleCount: 70, spread: 75, origin: { y: 0.7 }, colors, disableForReducedMotion: true });
     return;

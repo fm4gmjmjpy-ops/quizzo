@@ -7,11 +7,24 @@ export const QUIPS = {
   challengeFail: ["Veel praatjes, weinig prestaties.", "Amateurklasse.", "Dit wordt morgen nog besproken."],
 } as const;
 
-export type QuipKind = keyof typeof QUIPS;
+/** La Grande Notte (Bologna): Engels met Italiaanse uitroepen */
+export const QUIPS_BOLOGNA: Record<keyof typeof QUIPS, readonly string[]> = {
+  correct: ["BELLISSIMO!", "ANDIAMO!", "YOUR NONNA WOULD BE PROUD", "ABSOLUTE CINEMA", "THAT'S AMORE!", "ANOTHER ERASMUS SUCCESS STORY"],
+  wrong: ["MAMMA MIA!", "CHE DISASTRO!", "STRAIGHT TO ITALIAN JAIL", "ACADEMICALLY QUESTIONABLE", "ARRIVEDERCI, POINTS"],
+  timeUp: ["TIME'S UP!", "ARRIVEDERCI!", "MAMMA MIA, TOO LATE!"],
+  challengePass: ["BELLISSIMO!", "ABSOLUTE CINEMA", "YOUR NONNA WOULD BE PROUD", "THAT'S AMORE!"],
+  challengeFail: ["CHE DISASTRO!", "STRAIGHT TO ITALIAN JAIL", "MAMMA MIA!", "ACADEMICALLY QUESTIONABLE"],
+};
 
-export function quip(kind: QuipKind, seed: string) {
+export type QuipKind = keyof typeof QUIPS;
+export type Edition = "psmr" | "bologna";
+
+export function quip(kind: QuipKind, seed: string, edition: Edition = "psmr") {
   let h = 2166136261;
   for (const c of seed + kind) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
-  const list = QUIPS[kind];
+  const list = edition === "bologna" ? QUIPS_BOLOGNA[kind] : QUIPS[kind];
   return list[h % list.length];
 }
+
+/** de vaste kop bij ‘tijd is om’ per editie */
+export const TIME_UP_HEAD: Record<Edition, string> = { psmr: "TIJD IS OM!", bologna: "TIME'S UP!" };

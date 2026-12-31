@@ -18,16 +18,16 @@ import { PROMPTS } from "./psmrPrompts";
 
 type Extra = Partial<Omit<Question, "meta">> & { meta?: Partial<QuestionMeta> };
 
-function withMeta(q: Question, meta?: Partial<QuestionMeta>): Question {
+export function withMeta(q: Question, meta?: Partial<QuestionMeta>): Question {
   return { ...q, meta: { ...q.meta, ...(meta ?? {}) } };
 }
 
-function open(text: string, accepted: string[], extra: Extra = {}) {
+export function open(text: string, accepted: string[], extra: Extra = {}) {
   const { meta, ...rest } = extra;
   return withMeta(makeQuestion("open", { text, ...rest, solution: { ...(rest.solution ?? {}), accepted } as any }), meta);
 }
 
-function mc(text: string, options: string[], correct: number, extra: Extra = {}) {
+export function mc(text: string, options: string[], correct: number, extra: Extra = {}) {
   const { meta, ...rest } = extra;
   const x = makeQuestion("mc", { text, ...rest });
   x.options = x.options.slice(0, options.length).map((o, i) => ({ ...o, text: options[i] }));
@@ -35,24 +35,24 @@ function mc(text: string, options: string[], correct: number, extra: Extra = {})
   return withMeta(x, meta);
 }
 
-function estimate(text: string, value: number, unit: string, extra: Extra = {}) {
+export function estimate(text: string, value: number, unit: string, extra: Extra = {}) {
   const { meta, ...rest } = extra;
   return withMeta(makeQuestion("estimate", { text, unit, ...rest, solution: { value } as any }), meta);
 }
 
-function list(text: string, slots: string[], extra: Extra = {}) {
+export function list(text: string, slots: string[], extra: Extra = {}) {
   const { meta, ...rest } = extra;
   return withMeta(makeQuestion("list", { text, listCount: slots.length, partial: false, ...rest, solution: { accepted: slots } as any }), meta);
 }
 
-function challenge(title: string, c: Partial<NonNullable<Question["challenge"]>> & { criteria: string }, extra: Extra = {}) {
+export function challenge(title: string, c: Partial<NonNullable<Question["challenge"]>> & { criteria: string }, extra: Extra = {}) {
   const { meta, ...rest } = extra;
   const x = makeQuestion("challenge", { text: title, points: 2, penalty: 1, ...rest });
   x.challenge = { ...x.challenge!, ...c } as any;
   return withMeta(x, { verification: "verified", needs: "image_optional", ...meta });
 }
 
-const VERIFIED = (sourceUrl: string, sourceNote = ""): Partial<QuestionMeta> => ({ verification: "verified", sourceUrl, sourceNote });
+export const VERIFIED = (sourceUrl: string, sourceNote = ""): Partial<QuestionMeta> => ({ verification: "verified", sourceUrl, sourceNote });
 
 export function psmrRounds() {
   /* ---------------- Ronde 1 ---------------- */

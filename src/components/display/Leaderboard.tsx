@@ -6,10 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LeaderRow } from "@/shared/game";
 import { AnimatedNumber, TeamAvatar } from "@/components/stage";
 import { cn } from "@/components/ui";
+import { useT } from "@/components/i18n";
 
 const MEDAL = ["#F5C542", "#C9D3E6", "#E09A5F"];
 
-export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subtitle, roundLabel }: { rows: LeaderRow[]; mode: "top5" | "top10" | "all"; page: number; title?: string; subtitle?: string; roundLabel?: string }) {
+export function LeaderboardStage({ rows, mode, page, title, subtitle, roundLabel }: { rows: LeaderRow[]; mode: "top5" | "top10" | "all"; page: number; title?: string; subtitle?: string; roundLabel?: string }) {
+  const t = useT();
+  title = title ?? t("Tussenstand");
   const perPage = mode === "top5" ? 5 : 10;
   const start = mode === "all" ? page * perPage : 0;
   const visible = rows.filter((r) => r.rank > 0).slice(start, start + perPage);
@@ -100,7 +103,7 @@ export function LeaderboardStage({ rows, mode, page, title = "Tussenstand", subt
               {phase === "new" && delta === 0 && r.prevRank !== null && <Minus className="size-[1.3em] text-white/30" />}
               {r.roundPoints !== 0 && (
                 <span className={cn("tabular relative px-[0.6em] py-[0.15em] text-[1.25em] font-semibold", r.roundPoints > 0 ? "bg-white/10 text-offwhite" : "bg-bad/15 text-bad")}>
-                  <span className="mr-[0.3em] text-[0.75em] uppercase text-white/50">ronde</span>
+                  <span className="mr-[0.3em] text-[0.75em] uppercase text-white/50">{t("ronde")}</span>
                   {r.roundPoints > 0 ? "+" : ""}
                   {new Intl.NumberFormat("nl-NL").format(r.roundPoints)}
                 </span>

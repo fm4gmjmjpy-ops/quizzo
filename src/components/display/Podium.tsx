@@ -7,7 +7,9 @@ import type { LeaderRow } from "@/shared/game";
 import { fireConfetti, TeamAvatar } from "@/components/stage";
 import { Fireworks } from "@/components/stage/eindhoven";
 import { cn } from "@/components/ui";
+import { Tricolore } from "@/components/stage/bologna";
 import { play } from "@/lib/sfx";
+import { useEdition, useT } from "@/components/i18n";
 
 const COLORS: Record<number, { top: string; side: string; text: string; label: string }> = {
   1: { top: "linear-gradient(180deg,#ffe27a,#ffb300)", side: "#b37a00", text: "#F5C542", label: "1" },
@@ -21,6 +23,8 @@ export function revealOrder(rows: LeaderRow[]) {
 }
 
 export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: number; sound: boolean }) {
+  const t = useT();
+  const bo = useEdition() === "bologna";
   const order = revealOrder(rows);
   const revealed = new Set(order.slice(0, step));
   const winnerShown = revealed.has(1);
@@ -47,15 +51,19 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
       {winnerShown ? (
         <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, type: "spring", stiffness: 160, damping: 13 }} className="relative z-20 flex items-center gap-[0.6em] text-center">
           <Trophy className="size-[4.6em] fill-gold/40 text-gold drop-shadow-[0_0_2em_#F5C542]" style={{ animation: "amb-bob 2.4s ease-in-out infinite" }} />
-          <h1 className="title-xl gold-text max-w-[18em] text-balance text-[4.2em] leading-[0.95]">De onbetwiste kampioenen van Huize PSMR 2026</h1>
+          <div className="flex flex-col items-center">
+            <h1 className="title-xl gold-text max-w-[18em] text-balance text-[4.2em] leading-[0.95]">{bo ? "🏆 The undisputed champions of Bologna" : "De onbetwiste kampioenen van Huize PSMR 2026"}</h1>
+            {bo && <p className="font-script mt-[0.3em] text-[1.8em] text-offwhite">They came. They saw. They somehow won a pub quiz.</p>}
+            {bo && <Tricolore className="mt-[0.5em] h-[0.35em] w-[60%]" />}
+          </div>
           <Trophy className="size-[4.6em] fill-gold/40 text-gold drop-shadow-[0_0_2em_#F5C542]" style={{ animation: "amb-bob 2.4s ease-in-out .6s infinite" }} />
         </motion.div>
       ) : (
         <>
           <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="title-xl text-[4.4em]">
-            De einduitslag
+            {t("De einduitslag")}
           </motion.h1>
-          <p className="mt-[0.3em] text-[1.4em] text-white/55">{step === 0 ? "Wie staan er op het podium?" : "En dan…"}</p>
+          <p className="mt-[0.3em] text-[1.4em] text-white/55">{step === 0 ? t("Wie staan er op het podium?") : t("En dan…")}</p>
         </>
       )}
       <div className="relative mt-auto flex h-[78%] w-full max-w-[80em] items-end justify-center gap-[1.6em]">
@@ -81,6 +89,7 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
                       className="relative z-10 mb-[1em] flex flex-col items-center gap-[0.5em] text-center"
                     >
                       {rank === 1 && <Crown className="size-[4em] fill-gold/30 text-gold drop-shadow-[0_0_25px_#F5C542]" />}
+                      {bo && rank === 1 && <ItalianFlags />}
                       <div className="flex -space-x-[0.8em]">
                         {teams.slice(0, 3).map((t) => (
                           <TeamAvatar key={t.teamId} avatar={t.avatar} photo={t.photo} name={t.name} size={rank === 1 ? "6em" : "4.6em"} ring={c.text} />
@@ -89,7 +98,7 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
                       <p className={cn("font-display max-w-[11em] text-balance font-extrabold leading-tight", rank === 1 ? "gold-text text-[2.8em]" : "text-[2.1em]")} style={rank === 1 ? undefined : { color: c.text }}>
                         {teams.map((t) => t.name).join(" & ")}
                       </p>
-                      <p className="tabular text-[1.6em] font-semibold text-white/80">{new Intl.NumberFormat("nl-NL").format(teams[0]?.total ?? 0)} punten</p>
+                      <p className="tabular text-[1.6em] font-semibold text-white/80">{new Intl.NumberFormat(bo ? "en-GB" : "nl-NL").format(teams[0]?.total ?? 0)} {t("punten")}</p>
                     </motion.div>
                   </>
                 )}
@@ -110,6 +119,21 @@ export function PodiumStage({ rows, step, sound }: { rows: LeaderRow[]; step: nu
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** zwaaiende Italiaanse vlaggetjes naast de winnaar */
+function ItalianFlags() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute -top-[1em] inset-x-[-5em] flex justify-between">
+      {[-1, 1].map((d) => (
+        <motion.div key={d} className="flex h-[3.2em] w-[4.6em] overflow-hidden rounded-[0.2em] shadow-lg" style={{ transformOrigin: d < 0 ? "100% 100%" : "0% 100%" }} animate={{ rotate: [d * 8, d * -4, d * 8] }} transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}>
+          <span className="flex-1 bg-[#0B8A4A]" />
+          <span className="flex-1 bg-[#F4F1E8]" />
+          <span className="flex-1 bg-[#CE2B37]" />
+        </motion.div>
+      ))}
     </div>
   );
 }

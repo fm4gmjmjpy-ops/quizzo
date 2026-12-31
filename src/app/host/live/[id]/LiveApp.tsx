@@ -13,11 +13,16 @@ import { AnswersPanel } from "@/components/host/live/AnswersPanel";
 import { SidePanel } from "@/components/host/live/SidePanel";
 import { useTheme } from "@/components/host/HostShell";
 import { PHASE_LABELS } from "@/shared/game";
+import { I18nProvider, useT } from "@/components/i18n";
+import { translate, translateMessage, type Lang } from "@/shared/i18n";
 
 export default function LiveApp({ sessionId }: { sessionId: string }) {
-  const send = useSender();
-  const toast = useToast();
   const { state: v, status, error } = useRealtime<HV>(() => emitAck("host:hello", { sessionId }), [sessionId]);
+  const lang: Lang = v?.settings.language ?? "nl";
+  const tr = useCallback((s: string, vars?: Record<string, string | number>) => translate(lang, s, vars), [lang]);
+  const te = useCallback((s: string | null | undefined) => (s ? translateMessage(lang, s) : ""), [lang]);
+  const send = useSender(lang);
+  const toast = useToast();
   const [linksOpen, setLinksOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   useTheme();
@@ -44,7 +49,7 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
         void send({ type: "next" });
       } else if (k === "ArrowLeft") {
         e.preventDefault();
-        void send({ type: "prev" }, { confirm: { title: "Terug naar de vorige vraag?", message: "Antwoorden en beoordelingen blijven bewaard.", confirmLabel: "Terug" } });
+        void send({ type: "prev" }, { confirm: { title: tr("Terug naar de vorige vraag?"), message: tr("Antwoorden en beoordelingen blijven bewaard."), confirmLabel: tr("Terug") } });
       } else if (k === "l" || k === "L") {
         void send({ type: "lock", locked: !v.locked });
       } else if (k === "p" || k === "P") {
@@ -81,24 +86,24 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
 
   if (!v) {
     return (
-      <div className="grid min-h-[100dvh] place-items-center bg-bg p-6 text-center text-fg">
+      <div lang={lang} className="grid min-h-[100dvh] place-items-center bg-bg p-6 text-center text-fg">
         {error ? (
           <div className="max-w-sm">
-            <p className="font-semibold">{error}</p>
+            <p className="font-semibold">{te(error)}</p>
             <div className="mt-4 flex justify-center gap-2">
               <Link href="/host" className="inline-flex h-10 items-center rounded-xl px-4 text-sm font-semibold ring-1 ring-line">
-                Naar het overzicht
+                {tr("Naar het overzicht")}
               </Link>
               {error.includes("Log") && (
                 <Link href={`/host/login?next=/host/live/${sessionId}`} className="inline-flex h-10 items-center rounded-xl bg-volt px-4 text-sm font-semibold text-white">
-                  Inloggen
+                  {tr("Inloggen")}
                 </Link>
               )}
             </div>
           </div>
         ) : (
           <div className="flex items-center gap-3 text-muted">
-            <Spinner /> Verbinden met de quiz…
+            <Spinner /> {tr("Verbinden met de quiz…")}
           </div>
         )}
       </div>
@@ -115,71 +120,72 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
   const copy = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      toast(`${label} gekopieerd.`, "good");
+      toast(tr("{x} gekopieerd.", { x: tr(label) }), "good");
     } catch {
-      toast("Kopiëren lukte niet. Selecteer de link handmatig.", "bad");
+      toast(tr("Kopiëren lukte niet. Selecteer de link handmatig."), "bad");
     }
   };
 
   return (
+    <I18nProvider lang={lang} edition={v.settings.edition} scoped>
     <LiveCtx.Provider value={{ v, send }}>
       <div className="min-h-[100dvh] bg-bg pb-28 text-fg lg:pb-8">
         {/* ---------- bovenbalk ---------- */}
         <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-3 sm:px-5">
-            <Link href="/host" className="shrink-0" aria-label="Naar het overzicht">
+            <Link href="/host" className="shrink-0" aria-label={tr("Naar het overzicht")}>
               <Logo size="sm" />
             </Link>
             <div className="hidden min-w-0 flex-1 items-center gap-2 md:flex">
               <span className="truncate text-sm font-semibold">{v.title}</span>
-              {h.isTest && <Badge tone="warn">Testsessie</Badge>}
-              <Badge tone="volt">{PHASE_LABELS[v.phase]}</Badge>
+              {h.isTest && <Badge tone="warn">{tr("Testsessie")}</Badge>}
+              <Badge tone="volt">{tr(PHASE_LABELS[v.phase])}</Badge>
             </div>
             <div className="flex-1 md:hidden" />
-            <button onClick={() => setLinksOpen(true)} className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 ring-1 ring-line hover:bg-panel" title="Spelcode, QR en links">
+            <button onClick={() => setLinksOpen(true)} className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 ring-1 ring-line hover:bg-panel" title={tr("Spelcode, QR en links")}>
               <QrIcon className="size-4 text-muted" />
               <CodeDisplay code={v.code} className="text-[15px] text-fg" />
             </button>
-            <span className={cn("hidden items-center gap-1.5 text-xs font-medium sm:flex", status === "online" ? "text-good" : "text-bad")} title={status === "online" ? "Verbonden met de server" : "Geen verbinding"}>
+            <span className={cn("hidden items-center gap-1.5 text-xs font-medium sm:flex", status === "online" ? "text-good" : "text-bad")} title={status === "online" ? tr("Verbonden met de server") : tr("Geen verbinding")}>
               {status === "online" ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}
-              <span className="hidden lg:inline">{online}/{v.teams.length} online</span>
+              <span className="hidden lg:inline">{online}/{v.teams.length} {tr("online")}</span>
             </span>
             <a
               href={displayUrl}
               target="_blank"
               rel="noreferrer"
               className={cn("flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold ring-1", h.displays.count ? "text-good ring-good/30" : "text-gold ring-gold/40")}
-              title={h.displays.count ? `Presentatiescherm verbonden (${h.displays.sizes.join(", ")})` : "Presentatiescherm openen"}
+              title={h.displays.count ? tr("Presentatiescherm verbonden ({x})", { x: h.displays.sizes.join(", ") }) : tr("Presentatiescherm openen")}
             >
               {h.displays.count ? <MonitorPlay className="size-4" /> : <MonitorX className="size-4" />}
-              <span className="hidden sm:inline">{h.displays.count ? "Scherm" : "Scherm openen"}</span>
+              <span className="hidden sm:inline">{h.displays.count ? tr("Scherm") : tr("Scherm openen")}</span>
               {h.displays.count > 0 && (h.displays.audio ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5 text-gold" />)}
             </a>
             <Button
               size="sm"
               variant="ghost"
               disabled={!h.undoLabel}
-              title={h.undoLabel ? `Ongedaan maken: ${h.undoLabel}` : "Niets om ongedaan te maken"}
-              aria-label="Laatste actie ongedaan maken"
-              onClick={() => send({ type: "undo" }, { confirm: { title: "Laatste actie ongedaan maken?", message: `“${h.undoLabel}” wordt teruggedraaid. Een lopende timer wordt gepauzeerd.`, confirmLabel: "Ongedaan maken" } })}
+              title={h.undoLabel ? `${tr("Ongedaan maken")}: ${te(h.undoLabel)}` : tr("Niets om ongedaan te maken")}
+              aria-label={tr("Laatste actie ongedaan maken")}
+              onClick={() => send({ type: "undo" }, { confirm: { title: tr("Laatste actie ongedaan maken?"), message: tr("“{x}” wordt teruggedraaid. Een lopende timer wordt gepauzeerd.", { x: te(h.undoLabel) }), confirmLabel: tr("Ongedaan maken") } })}
             >
               <Undo2 className="size-4" />
             </Button>
             <AvControls />
-            <Button size="sm" variant="ghost" title="Sneltoetsen (?)" aria-label="Sneltoetsen tonen" onClick={() => setKeysOpen(true)}>
+            <Button size="sm" variant="ghost" title={tr("Sneltoetsen (?)")} aria-label={tr("Sneltoetsen tonen")} onClick={() => setKeysOpen(true)}>
               <Keyboard className="size-4" />
             </Button>
           </div>
           {status !== "online" && (
             <div className="bg-bad/90 px-4 py-1.5 text-center text-sm font-semibold text-white" role="alert">
-              Geen verbinding met de server. We verbinden automatisch opnieuw; de quiz loopt door.
+              {tr("Geen verbinding met de server. We verbinden automatisch opnieuw; de quiz loopt door.")}
             </div>
           )}
           {displayLost && (
             <div className="flex items-center justify-center gap-2 bg-gold px-4 py-1.5 text-center text-sm font-semibold text-ink" role="alert">
-              <AlertTriangle className="size-4" /> Het presentatiescherm is niet meer verbonden.
+              <AlertTriangle className="size-4" /> {tr("Het presentatiescherm is niet meer verbonden.")}
               <a href={displayUrl} target="_blank" rel="noreferrer" className="underline">
-                Opnieuw openen
+                {tr("Opnieuw openen")}
               </a>
             </div>
           )}
@@ -195,9 +201,9 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
         </div>
       </div>
 
-      <Modal open={keysOpen} onClose={() => setKeysOpen(false)} title="Sneltoetsen">
+      <Modal open={keysOpen} onClose={() => setKeysOpen(false)} title={tr("Sneltoetsen")}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          {[
+          {([
             ["Spatie", "Timer starten / pauzeren (bij de stopwatch-challenge: stopwatch stoppen)"],
             ["→ of Enter", "Volgende stap"],
             ["←", "Vorige vraag"],
@@ -208,44 +214,46 @@ export default function LiveApp({ sessionId }: { sessionId: string }) {
             ["F", "Volledig scherm"],
             ["Esc", "Terug uit tussenstand of pauze"],
             ["?", "Dit overzicht"],
-          ].map(([k, d]) => (
+          ] as const).map(([k, d]) => (
             <div key={k} className="contents">
               <dt>
-                <kbd className="rounded-md bg-panel-2 px-2 py-0.5 font-semibold ring-1 ring-line">{k}</kbd>
+                <kbd className="rounded-md bg-panel-2 px-2 py-0.5 font-semibold ring-1 ring-line">{tr(k)}</kbd>
               </dt>
-              <dd className="text-fg/85">{d}</dd>
+              <dd className="text-fg/85">{tr(d)}</dd>
             </div>
           ))}
         </dl>
       </Modal>
-      <Modal open={linksOpen} onClose={() => setLinksOpen(false)} title="Meespelen en presenteren" wide>
+      <Modal open={linksOpen} onClose={() => setLinksOpen(false)} title={tr("Meespelen en presenteren")} wide>
         <div className="grid gap-6 sm:grid-cols-[220px_1fr]">
           <div>
             <QrCode text={joinUrl} size="100%" className="aspect-square" />
             <p className="mt-2 text-center text-sm text-muted">
-              Spelcode <CodeDisplay code={v.code} className="text-fg" />
+              {tr("Spelcode")} <CodeDisplay code={v.code} className="text-fg" />
             </p>
           </div>
           <div className="space-y-4 text-sm">
-            <LinkRow label="Link voor spelers" url={joinUrl} onCopy={() => copy(joinUrl, "Spelerslink")} />
-            <LinkRow label="Presentatiescherm (niet delen met spelers)" url={displayUrl} onCopy={() => copy(displayUrl, "Presentatielink")} secret />
-            <LinkRow label="Regiepaneel (bijv. op je telefoon, je moet ingelogd zijn)" url={`${origin}/host/live/${h.sessionId}`} onCopy={() => copy(`${origin}/host/live/${h.sessionId}`, "Regielink")} />
-            <p className="text-xs text-muted">Open het presentatiescherm op de laptop of computer die aan de tv of beamer hangt, en klik daar één keer om geluid en volledig scherm aan te zetten.</p>
+            <LinkRow label={tr("Link voor spelers")} url={joinUrl} onCopy={() => copy(joinUrl, "Spelerslink")} />
+            <LinkRow label={tr("Presentatiescherm (niet delen met spelers)")} url={displayUrl} onCopy={() => copy(displayUrl, "Presentatielink")} secret />
+            <LinkRow label={tr("Regiepaneel (bijv. op je telefoon, je moet ingelogd zijn)")} url={`${origin}/host/live/${h.sessionId}`} onCopy={() => copy(`${origin}/host/live/${h.sessionId}`, "Regielink")} />
+            <p className="text-xs text-muted">{tr("Open het presentatiescherm op de laptop of computer die aan de tv of beamer hangt, en klik daar één keer om geluid en volledig scherm aan te zetten.")}</p>
           </div>
         </div>
       </Modal>
     </LiveCtx.Provider>
+    </I18nProvider>
   );
 }
 
 function LinkRow({ label, url, onCopy, secret }: { label: string; url: string; onCopy: () => void; secret?: boolean }) {
+  const tr = useT();
   return (
     <div>
       <span className="mb-1 block font-medium">{label}</span>
       <div className="flex gap-2">
         <input readOnly value={secret ? url.replace(/k=.*/, "k=••••••") : url} className="h-10 min-w-0 flex-1 rounded-xl bg-panel-2 px-3 text-muted ring-1 ring-line" onFocus={(e) => e.target.select()} />
         <Button size="md" onClick={onCopy} aria-label={`${label} kopiëren`} icon={<Copy className="size-4" />} />
-        <a href={url} target="_blank" rel="noreferrer" className="grid size-10 place-items-center rounded-xl ring-1 ring-line hover:bg-panel-2" aria-label="Openen">
+        <a href={url} target="_blank" rel="noreferrer" className="grid size-10 place-items-center rounded-xl ring-1 ring-line hover:bg-panel-2" aria-label={tr("Openen")}>
           <ExternalLink className="size-4" />
         </a>
       </div>
@@ -258,11 +266,12 @@ export function useNow(active: boolean) {
 }
 
 function AvControls() {
+  const tr = useT();
   const { v, send } = useLive();
   const muted = v.volume === 0;
   return (
     <div className="hidden items-center gap-1.5 md:flex">
-      <Button size="sm" variant="ghost" aria-label={muted ? "Geluid aan" : "Geluid dempen"} title={muted ? "Geluid aan" : "Geluid dempen"} onClick={() => send({ type: "av", muted: !muted })}>
+      <Button size="sm" variant="ghost" aria-label={muted ? tr("Geluid aan") : tr("Geluid dempen")} title={muted ? tr("Geluid aan") : tr("Geluid dempen")} onClick={() => send({ type: "av", muted: !muted })}>
         {muted ? <VolumeX className="size-4 text-gold" /> : <Volume2 className="size-4" />}
       </Button>
       <input
@@ -271,19 +280,19 @@ function AvControls() {
         max={100}
         step={5}
         defaultValue={v.volume || v.host.settings.volume}
-        aria-label="Volume presentatiescherm"
+        aria-label={tr("Volume presentatiescherm")}
         className="w-20 accent-[#E60026]"
         onChange={(e) => send({ type: "av", volume: Number(e.target.value), muted: false }, { quiet: true })}
       />
       <select
         value={v.motion}
         onChange={(e) => send({ type: "av", motion: e.target.value })}
-        aria-label="Animaties op het scherm"
+        aria-label={tr("Animaties op het scherm")}
         className="h-8 rounded-lg bg-panel-2 px-2 text-xs ring-1 ring-line"
       >
-        <option value="full">Animaties: vol</option>
-        <option value="reduced">Animaties: beperkt</option>
-        <option value="off">Animaties: uit</option>
+        <option value="full">{tr("Animaties: vol")}</option>
+        <option value="reduced">{tr("Animaties: beperkt")}</option>
+        <option value="off">{tr("Animaties: uit")}</option>
       </select>
     </div>
   );

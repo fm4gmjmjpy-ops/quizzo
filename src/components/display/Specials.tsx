@@ -7,6 +7,7 @@ import type { Phase, PublicQuestion, RevealInfo, ToolState } from "@/shared/game
 import { cn } from "@/components/ui";
 import { TeamAvatar, fireConfetti } from "@/components/stage";
 import { quip } from "@/shared/quips";
+import { useEdition, useT } from "@/components/i18n";
 
 /* ------------------------------------------------------------------ */
 /* Bedragen en getallen                                                 */
@@ -27,13 +28,14 @@ export function formatValue(n: number, unit = "") {
 /* ------------------------------------------------------------------ */
 
 export function MissingMedia({ kind }: { kind: "image" | "video" }) {
+  const t = useT();
   const Icon = kind === "video" ? VideoOff : ImageOff;
   return (
     <div className="grid size-full min-h-[18em] place-items-center border-[0.25em] border-dashed border-white/25 bg-white/[0.03] text-center">
       <div>
         <Icon className="mx-auto size-[4em] text-white/40" />
-        <p className="label-caps mt-[0.6em] text-[1.5em] text-white/55">{kind === "video" ? "Video ontbreekt nog" : "Afbeelding ontbreekt nog"}</p>
-        <p className="mt-[0.3em] text-[1.1em] text-white/40">Upload de media op de pagina Voorbereiding.</p>
+        <p className="label-caps mt-[0.6em] text-[1.5em] text-white/55">{kind === "video" ? t("Video ontbreekt nog") : t("Afbeelding ontbreekt nog")}</p>
+        <p className="mt-[0.3em] text-[1.1em] text-white/40">{t("Upload de media op de pagina Voorbereiding.")}</p>
       </div>
     </div>
   );
@@ -44,12 +46,13 @@ export function MissingMedia({ kind }: { kind: "image" | "video" }) {
 /* ------------------------------------------------------------------ */
 
 export function ReviewCard({ review, revealed }: { review: NonNullable<PublicQuestion["review"]>; revealed: boolean }) {
+  const t = useT();
   return (
     <motion.article initial={{ opacity: 0, rotate: 14, x: "70%", y: -40 }} animate={{ opacity: 1, rotate: -1.5, x: 0, y: 0 }} transition={{ type: "spring", stiffness: 110, damping: 15 }} className="relative w-full max-w-[38em] bg-offwhite p-[1.8em] text-anthracite shadow-[0_2em_4em_-1em_rgba(0,0,0,.7)]">
       <div className="flex items-center gap-[0.8em]">
         <span className="grid size-[3em] place-items-center rounded-full bg-anthracite text-[1.2em] font-bold text-offwhite">{(review.author || "?").slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0">
-          <p className="truncate text-[1.3em] font-semibold">{review.author || "Anonieme bezoeker"}</p>
+          <p className="truncate text-[1.3em] font-semibold">{review.author || t("Anonieme bezoeker")}</p>
           <p className="text-[1em] text-black/55">{review.date}</p>
         </div>
       </div>
@@ -66,7 +69,7 @@ export function ReviewCard({ review, revealed }: { review: NonNullable<PublicQue
             </motion.span>
           ),
         )}
-        <span className="title-lg ml-[0.5em] text-[1.5em]">{revealed ? review.title : "Locatie geheim"}</span>
+        <span className="title-lg ml-[0.5em] text-[1.5em]">{revealed ? review.title : t("Locatie geheim")}</span>
       </div>
       <p className="mt-[0.8em] text-pretty text-[1.55em] leading-snug">“{review.text}”</p>
       {review.disclaimer && <p className="mt-[1em] border-t border-black/10 pt-[0.6em] text-[0.95em] text-black/50">{review.disclaimer}</p>}
@@ -105,9 +108,10 @@ export function TimelineReveal({ items }: { items: RevealInfo["revealExtra"] }) 
 
 /** Rood + groen licht = geel licht (additieve kleurmenging) */
 export function RgbReveal() {
+  const t = useT();
   const c = [
-    { color: "#ff0000", x: -1.6, y: 0, label: "Rood" },
-    { color: "#00ff00", x: 1.6, y: 0, label: "Groen" },
+    { color: "#ff0000", x: -1.6, y: 0, label: t("Rood") },
+    { color: "#00ff00", x: 1.6, y: 0, label: t("Groen") },
   ];
   return (
     <div className="relative mx-auto h-[13em] w-[24em]" style={{ isolation: "isolate" }}>
@@ -138,18 +142,19 @@ export function PriceCounter({ value, unit, className }: { value: number; unit: 
 
 /** Schattingsschaal: alle antwoorden en het juiste getal op één as */
 export function EstimateScale({ reveal, unit }: { reveal: RevealInfo; unit: string }) {
+  const t = useT();
   const target = reveal.value ?? 0;
   const vals = reveal.estimates.map((e) => e.value);
   const all = [...vals, target];
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const useLog = lo > 0 && hi / lo > 40;
-  const t = (x: number) => {
+  const frac = (x: number) => {
     if (hi === lo) return 0.5;
     if (useLog) return (Math.log10(x) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
     return (x - lo) / (hi - lo);
   };
-  const pos = (x: number) => `${4 + t(x) * 92}%`;
+  const pos = (x: number) => `${4 + frac(x) * 92}%`;
   const winners = reveal.estimates.filter((e) => e.closest);
   return (
     <div className="mx-auto w-full max-w-[86em]">
@@ -167,13 +172,13 @@ export function EstimateScale({ reveal, unit }: { reveal: RevealInfo; unit: stri
       </div>
       <div className="flex justify-between text-[1.1em] text-white/50">
         <span>{formatValue(lo, unit)}</span>
-        {useLog && <span>logaritmische schaal</span>}
+        {useLog && <span>{t("logaritmische schaal")}</span>}
         <span>{formatValue(hi, unit)}</span>
       </div>
       {winners.length > 0 && (
         <motion.p className="mt-[0.6em] text-center text-[1.6em]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.4 }}>
-          Dichtst bij: <span className="font-semibold text-gold">{winners.map((w) => `${w.name} (${formatValue(w.value, unit)})`).join(", ")}</span>
-          {winners.length > 1 && <span className="text-white/60"> · gedeeld, iedereen +1</span>}
+          {t("Dichtst bij:")} <span className="font-semibold text-gold">{winners.map((w) => `${w.name} (${formatValue(w.value, unit)})`).join(", ")}</span>
+          {winners.length > 1 && <span className="text-white/60"> · {t("gedeeld, iedereen +1")}</span>}
         </motion.p>
       )}
     </div>
@@ -185,6 +190,7 @@ export function EstimateScale({ reveal, unit }: { reveal: RevealInfo; unit: stri
 /* ------------------------------------------------------------------ */
 
 export function ChallengeStage({ q, phase, reveal, tool, entries, teamName, now, remainingMs = null }: { q: PublicQuestion; phase: Phase; reveal: RevealInfo | null; tool: ToolState | null; entries: { teamId: string; name: string; avatar: string; join: boolean }[]; teamName: (id: string) => string; now: number; remainingMs?: number | null }) {
+  const t = useT();
   const c = q.challenge;
   const joined = entries.filter((e) => e.join);
   const choosing = phase === "QUESTION_ACTIVE" || phase === "QUESTION_PAUSED";
@@ -194,20 +200,20 @@ export function ChallengeStage({ q, phase, reveal, tool, entries, teamName, now,
         <h1 className="title-xl text-balance text-[5.4em] text-offwhite">{q.text}</h1>
         {c?.criteria && (
           <div className="mt-[0.8em] border-l-[0.35em] border-red bg-white/[0.05] px-[1em] py-[0.7em]">
-            <p className="label-caps text-[1.1em] text-red">Geslaagd als</p>
+            <p className="label-caps text-[1.1em] text-red">{t("Geslaagd als")}</p>
             <p className="mt-[0.2em] text-balance text-[1.6em] font-medium leading-snug">{c.criteria}</p>
           </div>
         )}
-        {c?.materials && <p className="mt-[0.7em] text-[1.25em] text-white/60">Benodigd: {c.materials}</p>}
+        {c?.materials && <p className="mt-[0.7em] text-[1.25em] text-white/60">{t("Benodigd:")} {c.materials}</p>}
         {q.image && phase !== "QUESTION_PREVIEW" && (
           <div className="mt-[1em] flex min-h-0 flex-1 basis-0">
             <ChallengeImage src={q.image} />
           </div>
         )}
         <div className="mt-auto flex gap-[0.7em] pt-[1em]">
-          <PointChip tone="good" label="Geslaagd" value={`+${q.points}`} />
-          <PointChip tone="bad" label="Mislukt" value={`−${q.penalty}`} />
-          <PointChip tone="neutral" label="Overslaan" value="0" />
+          <PointChip tone="good" label={t("Geslaagd")} value={`+${q.points}`} />
+          <PointChip tone="bad" label={t("Mislukt")} value={`−${q.penalty}`} />
+          <PointChip tone="neutral" label={t("Overslaan")} value="0" />
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-col gap-[1.2em]">
@@ -217,13 +223,13 @@ export function ChallengeStage({ q, phase, reveal, tool, entries, teamName, now,
               {remainingMs !== null && (
                 <p className={cn("title-xl tabular mb-[0.3em] text-[5em] leading-none", remainingMs <= 5000 ? "text-red" : remainingMs <= 10000 ? "text-gold" : "text-offwhite")}>{Math.ceil(remainingMs / 1000)}</p>
               )}
-              <p className="title-lg text-[2.6em]">Kies op je telefoon</p>
+              <p className="title-lg text-[2.6em]">{t("Kies op je telefoon")}</p>
               <div className="mt-[0.8em] flex justify-center gap-[0.8em]">
-                <span className="title-lg bg-good px-[0.7em] py-[0.2em] text-[1.8em] text-anthracite">Wij doen mee</span>
-                <span className="title-lg bg-white/15 px-[0.7em] py-[0.2em] text-[1.8em]">Wij slaan over</span>
+                <span className="title-lg bg-good px-[0.7em] py-[0.2em] text-[1.8em] text-anthracite">{t("Wij doen mee")}</span>
+                <span className="title-lg bg-white/15 px-[0.7em] py-[0.2em] text-[1.8em]">{t("Wij slaan over")}</span>
               </div>
               <p className="title-xl tabular mt-[0.6em] text-[4em] text-gold">{joined.length}</p>
-              <p className="text-[1.3em] text-white/60">{joined.length === 1 ? "team doet mee" : "teams doen mee"}</p>
+              <p className="text-[1.3em] text-white/60">{joined.length === 1 ? t("team doet mee") : t("teams doen mee")}</p>
             </div>
           </div>
         ) : reveal ? (
@@ -273,6 +279,8 @@ function ChallengeImage({ src }: { src: string }) {
 }
 
 function ChallengeResults({ reveal, seed }: { reveal: RevealInfo; seed: string }) {
+  const t = useT();
+  const edition = useEdition();
   const rows = reveal.challengeResults.filter((r) => r.join);
   const passed = rows.filter((r) => r.result === "passed").length;
   const failed = rows.filter((r) => r.result === "failed").length;
@@ -283,11 +291,11 @@ function ChallengeResults({ reveal, seed }: { reveal: RevealInfo; seed: string }
     <div className="min-h-0 flex-1 overflow-hidden">
       {(passed > 0 || failed > 0) && (
         <motion.div initial={{ scale: 2.4, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -4, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className={cn("title-xl mb-[0.4em] w-fit px-[0.5em] text-[3.6em] leading-tight", passed ? "bg-good text-anthracite" : "bg-red text-offwhite")}>
-          {passed ? quip("challengePass", seed) : quip("challengeFail", seed)}
+          {passed ? quip("challengePass", seed, edition) : quip("challengeFail", seed, edition)}
         </motion.div>
       )}
       <p className="label-caps text-[1.1em] text-white/55">
-        Uitslag · {passed} geslaagd · {failed} mislukt
+        {t("Uitslag · {p} geslaagd · {f} mislukt", { p: passed, f: failed })}
       </p>
       <div className="mt-[0.5em] grid grid-cols-2 gap-[0.5em]">
         {rows.map((r, i) => (
@@ -295,11 +303,11 @@ function ChallengeResults({ reveal, seed }: { reveal: RevealInfo; seed: string }
             {r.result === "passed" ? <Check className="size-[1.1em] text-good" /> : r.result === "failed" ? <X className="size-[1.1em] text-bad" /> : <Minus className="size-[1.1em] text-white/50" />}
             <span className="truncate">{r.name}</span>
             <motion.span initial={{ scale: 2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.5 + i * 0.12, type: "spring", stiffness: 400, damping: 16 }} className={cn("title-lg ml-auto px-[0.3em]", r.result === "passed" ? "bg-good text-anthracite" : r.result === "failed" ? "bg-red text-offwhite" : "")}>
-              {r.result === "passed" ? "GESLAAGD" : r.result === "failed" ? "MISLUKT" : "Niet beoordeeld"}
+              {r.result === "passed" ? t("GESLAAGD") : r.result === "failed" ? t("MISLUKT") : t("Niet beoordeeld")}
             </motion.span>
           </motion.div>
         ))}
-        {!rows.length && <p className="text-[1.3em] text-white/55">Geen enkel team waagde zich eraan.</p>}
+        {!rows.length && <p className="text-[1.3em] text-white/55">{t("Geen enkel team waagde zich eraan.")}</p>}
       </div>
     </div>
   );
@@ -308,13 +316,14 @@ function ChallengeResults({ reveal, seed }: { reveal: RevealInfo; seed: string }
 /* ---- hulpmiddelen ---- */
 
 export function ToolPanel({ q, tool, teamName, now }: { q: PublicQuestion; tool: ToolState | null; teamName: (id: string) => string; now: number }) {
+  const t = useT();
   const c = q.challenge!;
   const who = tool?.teamId ? teamName(tool.teamId) : null;
   return (
     <div className="relative overflow-hidden bg-[#161616] p-[1.4em] ring-1 ring-white/10">
       <div className="absolute inset-x-0 top-0 h-[0.3em] bg-red" />
       <div className="flex items-center justify-between">
-        <p className="label-caps text-[1.1em] text-white/60">{who ? `Nu aan de beurt: ${who}` : "Hulpmiddel"}</p>
+        <p className="label-caps text-[1.1em] text-white/60">{who ? t("Nu aan de beurt: {who}", { who }) : t("Hulpmiddel")}</p>
       </div>
       {c.tool === "stopwatch" && <Stopwatch tool={tool} target={c.target ?? 10} now={now} />}
       {c.tool === "judges" && <Marks marks={tool?.marks ?? Array(c.count).fill(null)} needed={c.needed} kind="judges" />}
@@ -326,6 +335,7 @@ export function ToolPanel({ q, tool, teamName, now }: { q: PublicQuestion; tool:
 }
 
 function Stopwatch({ tool, target, now }: { tool: ToolState | null; target: number; now: number }) {
+  const t = useT();
   const running = tool?.startedAt != null;
   const elapsed = tool?.elapsedMs ?? null;
   const shown = elapsed !== null && tool?.revealed;
@@ -334,11 +344,11 @@ function Stopwatch({ tool, target, now }: { tool: ToolState | null; target: numb
     <div className="mt-[0.6em] flex items-center gap-[1.2em]">
       <Clock className={cn("size-[4em]", running ? "animate-pulse text-red" : "text-white/60")} />
       <div>
-        <p className="title-xl tabular text-[5.4em] leading-none">{shown ? (elapsed! / 1000).toFixed(2).replace(".", ",") + " s" : running ? "??,??" : elapsed !== null ? "Gestopt" : "Klaar…"}</p>
+        <p className="title-xl tabular text-[5.4em] leading-none">{shown ? (elapsed! / 1000).toFixed(2).replace(".", ",") + " s" : running ? "??,??" : elapsed !== null ? t("Gestopt") : t("Klaar…")}</p>
         <p className="mt-[0.5em] text-[1.2em] text-white/60">
-          Doel: {target.toString().replace(".", ",")} seconden · de tijd blijft verborgen tot de onthulling
+          {t("Doel: {n} seconden · de tijd blijft verborgen tot de onthulling", { n: target.toString().replace(".", ",") })}
         </p>
-        {shown && diff !== null && <p className={cn("title-lg mt-[0.2em] text-[1.8em]", diff <= 0.5 ? "text-good" : "text-bad")}>{diff.toFixed(2).replace(".", ",")} s ernaast</p>}
+        {shown && diff !== null && <p className={cn("title-lg mt-[0.2em] text-[1.8em]", diff <= 0.5 ? "text-good" : "text-bad")}>{diff.toFixed(2).replace(".", ",")} {t("s ernaast")}</p>}
       </div>
       <span className="sr-only">{now}</span>
     </div>
@@ -346,6 +356,7 @@ function Stopwatch({ tool, target, now }: { tool: ToolState | null; target: numb
 }
 
 function Marks({ marks, needed, kind }: { marks: (boolean | null)[]; needed: number; kind: "judges" | "attempts" }) {
+  const t = useT();
   const good = marks.filter((m) => m === true).length;
   return (
     <div className="mt-[0.8em]">
@@ -357,7 +368,7 @@ function Marks({ marks, needed, kind }: { marks: (boolean | null)[]; needed: num
         ))}
       </div>
       <p className="mt-[0.6em] text-[1.3em] text-white/70">
-        {kind === "judges" ? `${good} van ${marks.length} goed · minimaal ${needed} nodig` : `Poging ${Math.min(marks.length, marks.filter((m) => m !== null).length + 1)} van ${marks.length}${good ? " · gelukt!" : ""}`}
+        {kind === "judges" ? t("{g} van {n} goed · minimaal {m} nodig", { g: good, n: marks.length, m: needed }) : t("Poging {a} van {n}", { a: Math.min(marks.length, marks.filter((m) => m !== null).length + 1), n: marks.length }) + (good ? " · " + t("gelukt!") : "")}
       </p>
     </div>
   );
@@ -377,6 +388,7 @@ function Counter({ tool, target, list }: { tool: ToolState | null; target: numbe
 }
 
 function Ruler({ value, target, min, max, revealed }: { value: number | null; target: number; min: number; max: number; revealed: boolean }) {
+  const t = useT();
   const scaleMax = Math.max(140, (value ?? 0) + 10);
   const pct = (x: number) => `${Math.min(100, (x / scaleMax) * 100)}%`;
   const ok = value !== null && value >= min && value <= max;
@@ -392,9 +404,9 @@ function Ruler({ value, target, min, max, revealed }: { value: number | null; ta
         {value !== null && revealed && <motion.span className="absolute inset-y-[0.6em] left-0 bg-red" initial={{ width: 0 }} animate={{ width: pct(value) }} transition={{ duration: 1.6, ease: [0.2, 0.8, 0.2, 1] }} />}
       </div>
       <p className="mt-[0.6em] text-[1.3em] text-white/70">
-        Doel {target} cm · goed tussen {min} en {max} cm
+        {t("Doel {t} cm · goed tussen {min} en {max} cm", { t: target, min, max })}
         {value !== null && revealed && <span className={cn("title-lg ml-[0.6em] text-[1.6em]", ok ? "text-good" : "text-bad")}>{value.toString().replace(".", ",")} cm</span>}
-        {value !== null && !revealed && <span className="ml-[0.6em]">· gemeten, nog geheim</span>}
+        {value !== null && !revealed && <span className="ml-[0.6em]">· {t("gemeten, nog geheim")}</span>}
       </p>
     </div>
   );

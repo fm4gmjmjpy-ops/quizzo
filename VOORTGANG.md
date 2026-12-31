@@ -167,3 +167,39 @@ Zie `docs/PSMR.md`: 8 video’s en 6 echte foto’s uploaden (de 14 AI-beelden z
 - **Geluid:** in de tests niet hoorbaar gecontroleerd.
 - **Echte telefoons:** alleen een geëmuleerde iPhone 13.
 - **60 FPS:** niet gemeten. De animaties gebruiken alleen transform en opacity; bij *beperkt* vallen de zware lagen weg, bij *uit* alle sfeerlagen.
+
+---
+
+# Tweede quiz: La Grande Notte – Bologna (31 december 2026)
+
+## Gebouwd
+
+- **Twee edities in één app**: `settings.edition` (`psmr` | `bologna`) en `settings.language` (`nl` | `en`) per quiz. Bestaande quizzen krijgen automatisch `psmr`/`nl`, dus de Nederlandse quiz verandert niet.
+- **Quizkeuzescherm** (`/host`): twee grote kaarten (🇳🇱 HUIZE PSMR en 🇮🇹 LA GRANDE NOTTE) met Host / Edit / Manage. Als een quiz live is, toont de kaart de code en de QR-code van die sessie. Een nieuwe sessie starten waarschuwt alleen als dezelfde quiz al live is; de andere quiz mag tegelijk draaien.
+- **Volledig losse sessies**: eigen id, code, QR, presentatiesleutel, teams, antwoorden, timer, stand, rondes, Adjes/Aperitivo, middernacht en herstel. Alles in de engine en de database hangt aan `session_id`.
+- **Nieuw commando `resetSession`** ("Restart quiz" in het regiepaneel, tab Meer): terug naar de wachtkamer, teams blijven aangemeld, antwoorden, correcties en voortgang worden gewist. Alleen voor die ene sessie.
+- **Inhoud** (`src/server/bologna.ts`): alle PSMR-rondes in natuurlijk Engels, met dezelfde vraagtypes, punten, timers, onthulling en challenges. Alleen ronde 2 is vervangen door "When in Bologna" (10 vragen). In totaal 64 onderdelen en maximaal 70 punten. Media uit de Nederlandse quiz worden bij het laden overgenomen; ronde 2 krijgt eigen illustraties (`assets/bologna/b2-*.webp`, getekend met `scripts/bologna-art.mjs`) die het antwoord niet verraden.
+- **Engelse interface** via `t()`: de Nederlandse tekst is de sleutel (`src/shared/i18n-en.ts`) en servermeldingen lopen via `translateMessage`. Vertaald zijn het presentatiescherm, de telefoon en het live regiepaneel.
+- **Bologna-stijl** (`[data-edition="bologna"]`): kleuren terracotta, Aperol, crème, bordeaux, groen, goud en middernacht. Letters: Bodoni Moda met optische grootte 6, zodat de haarlijnen op tv zichtbaar blijven, plus Pacifico. Op het scherm staan torens, portici, Vespa, lichtsnoeren, stickers en vuurwerk, en de rondes beginnen met een ansichtkaart. Bij een onthulling vallen foute antwoorden weg. Een Italiaanse reactie wordt willekeurig gekozen.
+- **The Aperitivo Ceremony**: dezelfde mechaniek als de Adjes, met Engelse koppen en alcoholvrije alternatieven.
+- **Middernacht**: in het regiepaneel van Bologna staan "Start midnight countdown", "Back to the quiz" en een knop om de klok te tonen of te verbergen. Het scherm telt af van 10 en toont dan 2026→2027 en "Buon Anno 2027!", met de quiz-voortgang ongewijzigd. Optioneel is er een klok tot middernacht in Europe/Rome (alleen binnen 12 uur).
+- **Podium**: "🏆 THE UNDISPUTED CHAMPIONS OF BOLOGNA / They came. They saw. They somehow won a pub quiz." met Italiaanse vlaggen.
+
+## Tests (daadwerkelijk uitgevoerd, lokaal tegen de productiebuild)
+
+- `npx vitest run`: 53/53, waarvan 6 in `tests/bologna.test.ts`. Die vergelijken alle 54 niet-R2-vragen met PSMR op type, punten, tijd, opties, juiste antwoorden en onthulling. Ze controleren ook R2 exact, de 64 onderdelen en 70 punten, dat er geen Nederlandse woorden in de Bologna-teksten staan en dat PSMR nog nl/psmr met 62 onderdelen is.
+- `node e2e/dual.mjs`: 17/17 stappen.
+  - Twee quizmasters, twee schermen en spelers in beide quizzen tegelijk.
+  - QM1 start een vraag terwijl QM2 in de lobby blijft (Bologna krijgt zelfs geen enkele update).
+  - QM2 start een andere vraag.
+  - Antwoorden komen alleen bij de eigen quiz binnen. Een speler kan niet op de vraag van de andere quiz antwoorden, en sleutels en herstelcodes werken niet over en weer.
+  - QM1 gaat naar ronde 2 en QM2 reset; de NL-status, het NL-versienummer en de NL-antwoorden blijven gelijk.
+  - Middernacht verschijnt alleen in Bologna.
+  - Browser: Bologna-scherm (lobby, vraag, onthulling, middernacht en alle fases tot en met het podium), telefoon en regiepaneel zijn Engels zonder Eindhoven/PSMR. Het PSMR-scherm en -regiepaneel blijven Nederlands.
+  - Het keuzescherm toont beide kaarten.
+- `node e2e/run-all.mjs`: flow, mechanics, load, ui, psmr, show en dual zijn allemaal geslaagd. De Nederlandse quiz is dus ongewijzigd: psmr.mjs speelt nog alle 62 onderdelen met 68 punten.
+
+## Niet (volledig) vertaald
+
+- De editor (`/host/quiz/[id]`), Voorbereiding/Manage, de uitslagpagina en het inlogscherm zijn nog Nederlands. Dat zijn alleen schermen voor de quizmaster; spelers en het tv-scherm zien ze niet.
+- Niet getest op echte telefoons of netwerken in twee landen. De app draait op één server en communiceert via internet (WebSocket), dus het wifi-netwerk van de spelers maakt niet uit.

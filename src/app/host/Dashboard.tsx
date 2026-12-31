@@ -22,6 +22,8 @@ import { HostShell } from "@/components/host/HostShell";
 import { Badge, Button, EmptyState, Field, Input, Modal, Panel, Spinner, cn, useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { PHASE_LABELS, type Phase } from "@/shared/game";
+import { brand } from "@/config/brand";
+import { EditionCards, type EditionCardData, type EditionKey } from "@/components/host/EditionCards";
 
 interface QuizRow {
   id: string;
@@ -33,6 +35,7 @@ interface QuizRow {
   rounds: number;
   questions: number;
   plays: number;
+  edition: string | null;
 }
 interface SessionRow {
   id: string;
@@ -44,6 +47,8 @@ interface SessionRow {
   finished_at: string | null;
   phase: Phase | null;
   teams: number;
+  quiz_id: string;
+  edition: string | null;
 }
 
 const fmtDate = (s: string) => new Date(s).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -92,8 +97,20 @@ export default function Dashboard({ hostName }: { hostName: string }) {
     }
   };
 
+  const createEdition = async (k: EditionKey) => {
+    setBusy(k);
+    try {
+      const r = await api<{ id: string }>(k === "bologna" ? "/api/quizzes/bologna" : "/api/quizzes/psmr", { method: "POST" });
+      router.push(`/host/quiz/${r.id}/voorbereiding`);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      setBusy(null);
+    }
+  };
+
   const start = async (q: QuizRow, test = false) => {
-    const live = sessions.filter((s) => s.status === "live" && !s.is_test);
+    // alleen waarschuwen voor een lopende sessie van DEZE quiz; de andere quiz mag gewoon tegelijk lopen
+    const live = sessions.filter((s) => s.status === "live" && !s.is_test && s.quiz_id === q.id);
     if (!test && live.length) {
       const ok = await confirm({
         title: "Er loopt nog een quiz",
@@ -156,10 +173,21 @@ export default function Dashboard({ hostName }: { hostName: string }) {
   };
 
   const live = sessions.filter((s) => s.status === "live");
+  const editionCards: EditionCardData[] = (["psmr", "bologna"] as const).map((k) => {
+    const quiz = (quizzes ?? []).find((z) => (k === "bologna" ? z.edition === "bologna" : z.edition !== "bologna" && z.title === brand.title)) ?? null;
+    const ls = quiz ? live.find((s) => s.quiz_id === quiz.id && !s.is_test) ?? null : null;
+    return { key: k, quizId: quiz?.id ?? null, questions: quiz?.questions ?? 0, live: ls ? { id: ls.id, code: ls.code, teams: ls.teams, phase: ls.phase ?? "" } : null };
+  });
+  const hostEdition = (c: EditionCardData) => {
+    if (c.live) return router.push(`/host/live/${c.live.id}`);
+    const quiz = quizzes?.find((z) => z.id === c.quizId);
+    if (quiz) void start(quiz);
+  };
   const done = sessions.filter((s) => s.status === "finished");
 
   return (
     <HostShell title={<span className="text-muted">Hallo {hostName.split(" ")[0]}</span>}>
+      {quizzes && <EditionCards cards={editionCards} busy={busy} onHost={hostEdition} onLoad={(k) => void createEdition(k)} />}
       {live.length > 0 && (
         <section className="mb-8">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted">

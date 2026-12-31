@@ -17,6 +17,10 @@ import { cn } from "@/components/ui";
 import { DisplayControls } from "@/components/display/DisplayControls";
 import { AdjesStage } from "@/components/display/Adjes";
 import { RoundRankingStage } from "@/components/display/RoundRanking";
+import { I18nProvider, useEdition, useT } from "@/components/i18n";
+import { BolognaOpening, BreakBologna, FinalIntroBologna, LobbyBologna, MidnightOverlay, RoundIntroBologna } from "@/components/display/BolognaScreens";
+import type { Lang } from "@/shared/i18n";
+import type { Edition } from "@/shared/quips";
 
 function useEm() {
   const [em, setEm] = useState(20);
@@ -33,11 +37,13 @@ function useEm() {
   return em;
 }
 
-export default function DisplayApp({ code, displayKey }: { code: string; displayKey: string }) {
+export default function DisplayApp({ code, displayKey, initial }: { code: string; displayKey: string; initial?: { lang: Lang; edition: Edition } }) {
   const { state: v, status, error, helloResult } = useRealtime<PublicView>(() => emitAck("display:hello", { code, key: displayKey }), [code, displayKey]);
   const [started, setStarted] = useState(false);
   const [hideCursor, setHideCursor] = useState(false);
   const em = useEm();
+  const lang = v?.settings.language ?? initial?.lang ?? "nl";
+  const edition = v?.settings.edition ?? initial?.edition ?? "psmr";
 
   // status (geluid/fullscreen/formaat) doorgeven aan de quizmaster
   useEffect(() => {
@@ -79,22 +85,33 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
   };
 
   return (
-    <main data-motion={v?.motion ?? "full"} className={cn("stage relative h-[100dvh] w-screen select-none overflow-hidden bg-ink text-white", hideCursor && started && "cursor-none")}>
-      <StageBackground accent="#E60026" image={v?.background} intensity={v?.phase === "QUESTION_ACTIVE" ? 0.55 : 1} beams={v?.motion !== "off"} skyline={!v || !["QUESTION_ACTIVE", "QUESTION_PREVIEW", "QUESTION_PAUSED", "QUESTION_CLOSED", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION", "REVIEW", "ROUND_INTRO", "QUIZ_INTRO", "BREAK", "ADJES"].includes(v.phase)} />
+    <I18nProvider lang={lang} edition={edition}>
+    <DisplayShell v={v} status={status} error={error} canControl={!!helloResult?.canControl} started={started} setStarted={setStarted} start={start} hideCursor={hideCursor} em={em} edition={edition} />
+    </I18nProvider>
+  );
+}
+
+function DisplayShell({ v, status, error, canControl, started, setStarted, start, hideCursor, em, edition }: { v: PublicView | null; status: string; error: string | null | undefined; canControl: boolean; started: boolean; setStarted: (b: boolean) => void; start: () => void; hideCursor: boolean; em: number; edition: Edition }) {
+  const t = useT();
+  const bo = edition === "bologna";
+  return (
+    <main data-edition={edition} data-motion={v?.motion ?? "full"} className={cn("stage relative h-[100dvh] w-screen select-none overflow-hidden bg-ink text-white", hideCursor && started && "cursor-none")}>
+      <StageBackground accent={bo ? "#FF681F" : "#E60026"} image={v?.background} intensity={v?.phase === "QUESTION_ACTIVE" ? 0.55 : 1} beams={v?.motion !== "off"} skyline={!v || !["QUESTION_ACTIVE", "QUESTION_PREVIEW", "QUESTION_PAUSED", "QUESTION_CLOSED", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION", "REVIEW", "ROUND_INTRO", "QUIZ_INTRO", "BREAK", "ADJES"].includes(v.phase)} />
       {v && <Preload urls={v.preload} />}
       {v ? <Screens v={v} em={em} soundOn={started} /> : (
         <div className="relative grid size-full place-items-center text-center">
           <div>
             <Logo size="xl" />
-            <p className="mt-[2em] text-[1.6em] text-white/70">{error ?? "Verbinden met de quiz…"}</p>
+            <p className="mt-[2em] text-[1.6em] text-white/70">{error ? t(error) : t("Verbinden met de quiz…")}</p>
           </div>
         </div>
       )}
       {v && <Overlays v={v} soundOn={started} />}
-      {v && <DisplayControls v={v} enabled={started && !!helloResult?.canControl} />}
+      {v && <DisplayControls v={v} enabled={started && canControl} />}
+      {v && bo && <MidnightOverlay v={v} sound={started} />}
       {status !== "online" && v && (
         <div className="absolute bottom-[1em] right-[1em] flex items-center gap-[0.5em] rounded-full bg-bad/20 px-[0.9em] py-[0.3em] text-[1em] text-[#ffb3bf] ring-1 ring-bad/40">
-          <WifiOff className="size-[1em]" /> Verbinding herstellen…
+          <WifiOff className="size-[1em]" /> {t("Verbinding herstellen…")}
         </div>
       )}
       <AnimatePresence>
@@ -102,19 +119,19 @@ export default function DisplayApp({ code, displayKey }: { code: string; display
           <motion.div exit={{ opacity: 0 }} className="absolute inset-0 z-50 grid place-items-center bg-ink/80 backdrop-blur-md">
             <div className="flex flex-col items-center gap-[1.6em] text-center">
               <Logo size="lg" />
-              <p className="max-w-[30em] text-[1.4em] text-white/75">Klik om het presentatiescherm te starten. Dit zet het geluid aan en opent het volledige scherm. Er speelt nooit vanzelf geluid af zonder deze klik.</p>
+              <p className="max-w-[30em] text-[1.4em] text-white/75">{t("Klik om het presentatiescherm te starten. Dit zet het geluid aan en opent het volledige scherm. Er speelt nooit vanzelf geluid af zonder deze klik.")}</p>
               <button onClick={start} className="title-lg flex items-center gap-[0.6em] bg-red px-[1.6em] py-[0.6em] text-[2em] text-offwhite shadow-[0_20px_60px_-20px_#E60026] [clip-path:polygon(4%_0,100%_0,96%_100%,0_100%)]">
-                <Volume2 className="size-[1.2em]" /> Presentatie starten
+                <Volume2 className="size-[1.2em]" /> {t("Presentatie starten")}
               </button>
               <button onClick={() => setStarted(true)} className="text-[1.1em] text-white/50 underline-offset-4 hover:underline">
-                Doorgaan zonder geluid
+                {t("Doorgaan zonder geluid")}
               </button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
       {started && !hideCursor && (
-        <button onClick={toggleFullscreen} className="absolute right-[1em] top-[1em] z-40 rounded-full bg-white/10 p-[0.6em] text-white/70 hover:bg-white/20" aria-label="Volledig scherm">
+        <button onClick={toggleFullscreen} className="absolute right-[1em] top-[1em] z-40 rounded-full bg-white/10 p-[0.6em] text-white/70 hover:bg-white/20" aria-label={t("Volledig scherm")}>
           <Maximize className="size-[1.2em]" />
         </button>
       )}
@@ -220,15 +237,17 @@ function Screens({ v, em, soundOn }: { v: PublicView; em: number; soundOn: boole
 }
 
 function Screen({ v, now, em, soundOn }: { v: PublicView; now: number; em: number; soundOn: boolean }) {
+  const t = useT();
+  const bo = useEdition() === "bologna";
   switch (v.phase) {
     case "LOBBY":
-      return <Lobby v={v} soundOn={soundOn} />;
+      return bo ? <LobbyBologna v={v} soundOn={soundOn} /> : <Lobby v={v} soundOn={soundOn} />;
     case "QUIZ_INTRO":
-      return v.settings.mechanics.openingAnimation ? <Opening v={v} motionMode={v.motion} /> : <Intro v={v} />;
+      return v.settings.mechanics.openingAnimation ? (bo ? <BolognaOpening v={v} motionMode={v.motion} /> : <Opening v={v} motionMode={v.motion} />) : <Intro v={v} />;
     case "TEAMS_PARADE":
       return <Parade v={v} />;
     case "ROUND_INTRO":
-      return <RoundIntroPsmr r={v.round!} />;
+      return bo ? <RoundIntroBologna r={v.round!} /> : <RoundIntroPsmr r={v.round!} />;
     case "COUNTDOWN":
       return <Countdown v={v} now={now} />;
     case "QUESTION_PREVIEW":
@@ -242,18 +261,18 @@ function Screen({ v, now, em, soundOn }: { v: PublicView; now: number; em: numbe
     case "ROUND_END":
       return v.roundRanking?.length && v.round && !v.roundCloseAt ? <RoundRankingStage rows={v.roundRanking} round={v.round} adjesNext={!!v.settings.mechanics.adjes} /> : <RoundEnd v={v} now={now} />;
     case "LEADERBOARD":
-      return v.leaderboardHidden || !v.leaderboard ? <SecretBoard /> : <LeaderboardStage rows={v.leaderboard} mode={v.leaderboardMode.mode} page={v.leaderboardMode.page} title="Algemene tussenstand" roundLabel={v.round && !v.round.tiebreak ? `Na ronde ${v.round.number}` : undefined} />;
+      return v.leaderboardHidden || !v.leaderboard ? <SecretBoard /> : <LeaderboardStage rows={v.leaderboard} mode={v.leaderboardMode.mode} page={v.leaderboardMode.page} title={t("Algemene tussenstand")} roundLabel={v.round && !v.round.tiebreak ? t("Na ronde {n}", { n: v.round.number }) : undefined} />;
     case "ADJES":
       return v.adjes ? <AdjesStage v={v} sound={soundOn} /> : null;
     case "BREAK":
-      return <BreakPsmr v={v} now={now} />;
+      return bo ? <BreakBologna v={v} now={now} /> : <BreakPsmr v={v} now={now} />;
     case "WHEEL":
       return <Wheel v={v} />;
     case "FINAL_INTRO":
-      return <FinalIntroPsmr motionMode={v.motion} />;
+      return bo ? <FinalIntroBologna motionMode={v.motion} /> : <FinalIntroPsmr motionMode={v.motion} />;
     case "FINAL_PODIUM": {
       const order = revealOrder(v.leaderboard ?? []);
-      if (v.podiumStep > order.length) return <LeaderboardStage rows={v.leaderboard ?? []} mode="all" page={0} title="Eindstand" />;
+      if (v.podiumStep > order.length) return <LeaderboardStage rows={v.leaderboard ?? []} mode="all" page={0} title={t("Eindstand")} />;
       return <PodiumStage rows={v.leaderboard ?? []} step={v.podiumStep} sound={soundOn && sfxOn(v, "winner")} />;
     }
     case "FINISHED":
@@ -350,7 +369,8 @@ function Lobby({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
 /* ---------------- intro & parade ---------------- */
 
 function Intro({ v }: { v: PublicView }) {
-  const tagline = v.settings.mechanics.openingTagline || "Pak je telefoon. We gaan beginnen.";
+  const t = useT();
+  const tagline = v.settings.mechanics.openingTagline || t("Pak je telefoon. We gaan beginnen.");
   useEffect(() => {
     const t = setTimeout(() => void fireConfetti("party"), 1500);
     return () => clearTimeout(t);
@@ -376,13 +396,14 @@ function Intro({ v }: { v: PublicView }) {
 }
 
 function Parade({ v }: { v: PublicView }) {
+  const t = useT();
   const n = v.teams.length;
   const cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : 6;
   const size = n <= 4 ? "6em" : n <= 9 ? "4.4em" : n <= 16 ? "3.4em" : "2.4em";
   return (
     <div className="flex size-full flex-col px-[4em] py-[3em]">
       <motion.h1 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="title-xl text-center text-[5.4em]">
-        Vanavond strijden mee
+        {t("Vanavond strijden mee")}
       </motion.h1>
       <div className="mt-[1.5em] grid flex-1 content-center gap-[1.2em]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}>
         {v.teams.map((t, i) => (
@@ -402,6 +423,7 @@ function Parade({ v }: { v: PublicView }) {
 
 function Countdown({ v, now }: { v: PublicView; now: number }) {
   const n = v.countdownEndsAt ? Math.max(1, Math.min(3, Math.ceil((v.countdownEndsAt - now) / 1000))) : 3;
+  const t = useT();
   const color = ["#FF3D5A", "#F5C542", "#F7F5F0"][n - 1];
   return (
     <div className="grid size-full place-items-center">
@@ -413,7 +435,7 @@ function Countdown({ v, now }: { v: PublicView; now: number }) {
           </span>
         </motion.div>
       </AnimatePresence>
-      <p className="absolute bottom-[3em] text-[1.6em] text-white/60">{v.question ? `Vraag ${v.question.number}` : "Maak je klaar"}</p>
+      <p className="absolute bottom-[3em] text-[1.6em] text-white/60">{v.question ? t("Vraag {n}", { n: v.question.number }) : t("Maak je klaar")}</p>
     </div>
   );
 }
@@ -426,6 +448,7 @@ function QuestionScreen({ v, now, em, soundOn }: { v: PublicView; now: number; e
   const audioRef = useRef<HTMLAudioElement>(null);
   const lastSeq = useRef<number>(-1);
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const t = useT();
 
   // videofragment: vraagdeel (start → stop) en onthuldeel (revealStart → revealStop)
   const clip = q.clip;
@@ -510,7 +533,7 @@ function QuestionScreen({ v, now, em, soundOn }: { v: PublicView; now: number; e
           <audio ref={audioRef} src={q.audio} preload="auto" onPlay={() => setAudioPlaying(true)} onPause={() => setAudioPlaying(false)} onEnded={onEnded} onTimeUpdate={onTime} />
           <div className="absolute bottom-[1.6em] left-[3.2em] flex items-center gap-[0.6em] rounded-full bg-white/[0.07] px-[1em] py-[0.4em] text-[1.2em] ring-1 ring-white/10">
             <Music2 className="size-[1em] text-pink" />
-            <span>{audioPlaying ? "Fragment speelt" : "Geluidsfragment"}</span>
+            <span>{audioPlaying ? t("Fragment speelt") : t("Geluidsfragment")}</span>
             {audioPlaying && (
               <span className="flex h-[1em] items-end gap-[0.12em]">
                 {[0, 1, 2, 3].map((i) => (
@@ -532,6 +555,7 @@ function QuestionScreen({ v, now, em, soundOn }: { v: PublicView; now: number; e
 
 function RoundEnd({ v, now }: { v: PublicView; now: number }) {
   const r = v.round;
+  const t = useT();
   const left = v.roundCloseAt ? Math.max(0, Math.ceil((v.roundCloseAt - now) / 1000)) : null;
   useEffect(() => {
     if (v.roundWinners?.length) void fireConfetti("small");
@@ -540,24 +564,24 @@ function RoundEnd({ v, now }: { v: PublicView; now: number }) {
     <div className="grid size-full place-items-center text-center">
       <div>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="font-display text-[2.2em] font-bold" style={{ color: r?.color }}>
-          {r?.tiebreak ? "Beslissingsvraag" : `Ronde ${r?.number}`}
+          {r?.tiebreak ? t("Beslissingsvraag") : t("Ronde {n}", { n: r?.number ?? "" })}
         </motion.p>
         <motion.h1 initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="title-xl text-[8em]">
-          Einde ronde
+          {t("Einde ronde")}
         </motion.h1>
         {left !== null && (
           <p className="mt-[1em] text-[2em] text-gold">
-            Nog <span className="font-display tabular font-extrabold">{left}</span> seconden om je antwoorden aan te passen
+            {t("Nog")} <span className="font-display tabular font-extrabold">{left}</span> {t("seconden om je antwoorden aan te passen")}
           </p>
         )}
-        {left === null && v.settings.revealMode !== "question" && !r?.tiebreak && !v.roundWinners && <p className="mt-[0.8em] text-[1.8em] text-white/65">Zo meteen onthullen we de antwoorden.</p>}
+        {left === null && v.settings.revealMode !== "question" && !r?.tiebreak && !v.roundWinners && <p className="mt-[0.8em] text-[1.8em] text-white/65">{t("Zo meteen onthullen we de antwoorden.")}</p>}
         {v.roundWinners && v.roundWinners.length > 0 && (
           <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5, type: "spring" }} className="mx-auto mt-[1.6em] w-fit rounded-[1.4em] bg-gold/10 px-[2em] py-[1.2em] ring-1 ring-gold/40">
             <p className="flex items-center justify-center gap-[0.4em] text-[1.4em] font-semibold text-gold">
-              <Trophy className="size-[1.1em]" /> Winnaar van deze ronde
+              <Trophy className="size-[1.1em]" /> {t("Winnaar van deze ronde")}
             </p>
             <p className="font-display gold-text mt-[0.2em] text-[3.4em] font-extrabold">{v.roundWinners.map((w) => w.name).join(" & ")}</p>
-            <p className="text-[1.4em] text-white/70">{v.roundWinners[0].points} punten deze ronde</p>
+            <p className="text-[1.4em] text-white/70">{t("{n} punten deze ronde", { n: v.roundWinners[0].points })}</p>
           </motion.div>
         )}
       </div>
@@ -566,12 +590,13 @@ function RoundEnd({ v, now }: { v: PublicView; now: number }) {
 }
 
 function SecretBoard() {
+  const t = useT();
   return (
     <div className="grid size-full place-items-center text-center">
       <div>
         <Crown className="mx-auto size-[6em] text-gold" />
-        <h1 className="title-xl mt-[0.3em] text-[7em]">De stand blijft geheim</h1>
-        <p className="mt-[0.4em] text-[1.8em] text-white/65">Na de laatste ronde onthullen we wie er wint.</p>
+        <h1 className="title-xl mt-[0.3em] text-[7em]">{t("De stand blijft geheim")}</h1>
+        <p className="mt-[0.4em] text-[1.8em] text-white/65">{t("Na de laatste ronde onthullen we wie er wint.")}</p>
       </div>
     </div>
   );
@@ -590,6 +615,7 @@ function Wheel({ v }: { v: PublicView }) {
   const seg = 360 / n;
   const target = w && w.resultIndex !== null ? 360 * 6 + (360 - (w.resultIndex * seg + seg / 2)) : 0;
   const [done, setDone] = useState(false);
+  const t = useT();
   useEffect(() => setDone(false), [w?.seq]);
   return (
     <div className="grid size-full grid-cols-[auto_1fr] items-center gap-[4em] px-[6em]">
@@ -614,7 +640,7 @@ function Wheel({ v }: { v: PublicView }) {
         </motion.svg>
       </div>
       <div>
-        <h1 className="font-display text-[4.4em] font-extrabold">Rad van fortuin</h1>
+        <h1 className="font-display text-[4.4em] font-extrabold">{t("Rad van fortuin")}</h1>
         <AnimatePresence>
           {done && w?.resultIndex != null && (
             <motion.p initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} className="font-display gold-text mt-[0.4em] text-balance text-[5em] font-extrabold leading-tight">
@@ -622,7 +648,7 @@ function Wheel({ v }: { v: PublicView }) {
             </motion.p>
           )}
         </AnimatePresence>
-        {!done && <p className="mt-[0.6em] text-[2em] text-white/60">Het rad draait…</p>}
+        {!done && <p className="mt-[0.6em] text-[2em] text-white/60">{t("Het rad draait…")}</p>}
       </div>
     </div>
   );
@@ -632,9 +658,10 @@ function Wheel({ v }: { v: PublicView }) {
 
 function Finished({ v }: { v: PublicView }) {
   const rows = v.leaderboard ?? [];
-  return rows.length ? <LeaderboardStage rows={rows} mode={rows.length > 10 ? "all" : "top10"} page={0} title="Eindstand" subtitle={`Bedankt voor het meespelen aan ${v.title}!`} /> : (
+  const t = useT();
+  return rows.length ? <LeaderboardStage rows={rows} mode={rows.length > 10 ? "all" : "top10"} page={0} title={t("Eindstand")} subtitle={t("Bedankt voor het meespelen aan {title}!", { title: v.title })} /> : (
     <div className="grid size-full place-items-center text-center">
-      <h1 className="font-display text-[6em] font-extrabold">Bedankt voor het meespelen!</h1>
+      <h1 className="font-display text-[6em] font-extrabold">{t("Bedankt voor het meespelen!")}</h1>
     </div>
   );
 }
@@ -654,6 +681,7 @@ function Overlays({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [joins, setJoins] = useState<{ id: number; name: string; avatar: string }[]>([]);
   const idRef = useRef(0);
+  const t = useT();
   useEffect(() => {
     const s = getSocket();
     const onReact = (r: { emoji: string; name: string }) => {
@@ -693,7 +721,7 @@ function Overlays({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
             {joins.map((j) => (
               <motion.div key={j.id} initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-[0.5em] rounded-full bg-plum/90 py-[0.3em] pl-[0.3em] pr-[0.9em] text-[1.1em] ring-1 ring-white/15">
                 <TeamAvatar avatar={j.avatar} name={j.name} size="1.8em" />
-                <span className="font-semibold">{j.name}</span> doet mee!
+                <span className="font-semibold">{j.name}</span> {t("doet mee!")}
               </motion.div>
             ))}
           </AnimatePresence>
@@ -703,7 +731,7 @@ function Overlays({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
         {v.highlight && (
           <motion.div initial={{ opacity: 0, scale: 0.6, rotate: -6 }} animate={{ opacity: 1, scale: 1, rotate: -2 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: "spring", stiffness: 220, damping: 16 }} className="absolute inset-0 grid place-items-center bg-ink/60 backdrop-blur-sm">
             <div className="max-w-[60em] rounded-[1.6em] bg-gold px-[2.4em] py-[1.6em] text-center text-ink shadow-[0_40px_120px_-30px_#F5C542]">
-              <p className="text-[1.5em] font-semibold opacity-75">{v.highlight.teamName} antwoordde:</p>
+              <p className="text-[1.5em] font-semibold opacity-75">{t("{name} antwoordde:", { name: v.highlight.teamName })}</p>
               <p className="font-display mt-[0.2em] text-balance text-[4.4em] font-extrabold leading-tight [overflow-wrap:anywhere]">“{v.highlight.text}”</p>
             </div>
           </motion.div>
@@ -715,7 +743,7 @@ function Overlays({ v, soundOn }: { v: PublicView; soundOn: boolean }) {
             <Flame className="size-[2em]" />
             <div>
               <p className="font-display text-[1.6em] font-extrabold leading-tight">{v.streaks.map((s) => s.name).join(", ")}</p>
-              <p className="text-[1.1em] font-semibold">{v.streaks[0].streak} goed op rij!</p>
+              <p className="text-[1.1em] font-semibold">{t("{n} goed op rij!", { n: v.streaks[0].streak })}</p>
             </div>
           </motion.div>
         )}

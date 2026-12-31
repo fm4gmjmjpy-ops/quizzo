@@ -6,6 +6,9 @@
 @import "@fontsource/barlow-condensed/800-italic.css";
 @import "@fontsource/barlow-condensed/900-italic.css";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/bodoni-moda/opsz.css";
+@import "@fontsource-variable/bodoni-moda/opsz-italic.css";
+@import "@fontsource/pacifico/400.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -167,3 +170,60 @@ input[type="number"]::-webkit-inner-spin-button { opacity: .4; }
 .amb-checker { background-image: repeating-linear-gradient(90deg, #E60026 0 2em, #F7F5F0 2em 4em); animation: amb-checker 3s linear infinite; }
 [data-motion="reduced"] .amb-heavy { display: none !important; }
 [data-motion="off"] .amb-layer { display: none !important; }
+
+
+/* ================================================================== */
+/* La Grande Notte – Bologna: dezelfde componenten, eigen kleuren en   */
+/* letters. Alles binnen [data-edition="bologna"]; PSMR blijft gelijk.  */
+/* ================================================================== */
+[data-edition="bologna"] {
+  --font-display: "Bodoni Moda Variable", "Bodoni 72", Didot, Georgia, serif;
+  --font-script: "Pacifico", "Brush Script MT", cursive;
+  --color-ink: #10152D;
+  --color-ink-2: #161C38;
+  --color-plum: #471522;
+  --color-plum-2: #5A1C2B;
+  --color-red: #FF681F;
+  --color-volt: #FF681F;
+  --color-volt-soft: #FF9A5C;
+  --color-offwhite: #FFF1D6;
+  --color-anthracite: #10152D;
+  --color-steel: #1E2547;
+  --color-cyan: #FFF1D6;
+  --color-pink: #B83B2D;
+  --color-gold: #FFD166;
+  --color-good: #2FBF71;
+  --color-terracotta: #B83B2D;
+  --color-aperol: #FF681F;
+  --color-cream: #FFF1D6;
+  --color-burgundy: #471522;
+  --color-basil: #18764A;
+  --color-midnight: #10152D;
+  --t-bg: #10152D;
+  --t-panel: #171E3D;
+  --t-panel-2: #222A52;
+  --t-line: rgb(255 241 214 / 0.12);
+  --t-fg: #FFF1D6;
+  --t-muted: #B9B0A0;
+  --t-accent: #FF8A4C;
+}
+/* Bodoni bij grote maten: optische grootte vastzetten zodat haarlijnen op tv zichtbaar blijven */
+[data-edition="bologna"], [data-edition="bologna"] * { font-optical-sizing: none; font-variation-settings: "opsz" 6; }
+[data-edition="bologna"] .title-xl { font-weight: 900; font-style: italic; letter-spacing: -0.01em; line-height: .9; }
+[data-edition="bologna"] .title-lg { font-weight: 800; letter-spacing: 0; line-height: .98; }
+[data-edition="bologna"] .label-caps { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; }
+[data-edition="bologna"] .gold-text { background-image: linear-gradient(180deg, #FFF1D6 0%, #FFD166 45%, #E8A93A 100%); }
+.font-script { font-family: var(--font-script, "Pacifico", cursive); font-weight: 400; }
+/* korrel over het hele Bologna-scherm (vintage poster) */
+.bo-grain::after {
+  content: ""; position: absolute; inset: -50%; pointer-events: none; z-index: 1; opacity: .10; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: bo-grain 1.2s steps(4) infinite;
+}
+@keyframes bo-grain { 0% { transform: translate(0,0) } 25% { transform: translate(-3%,2%) } 50% { transform: translate(2%,-3%) } 75% { transform: translate(-2%,-1%) } 100% { transform: translate(0,0) } }
+[data-motion="off"] .bo-grain::after, [data-motion="reduced"] .bo-grain::after { animation: none; }
+@keyframes bo-vespa { 0% { transform: translateX(-30vw) } 100% { transform: translateX(130vw) } }
+@keyframes bo-float { 0%,100% { transform: translateY(0) rotate(var(--rot, -6deg)) } 50% { transform: translateY(-0.6em) rotate(calc(var(--rot, -6deg) + 4deg)) } }
+@keyframes bo-twinkle { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
+@keyframes bo-sway { 0%,100% { transform: rotate(-2deg) } 50% { transform: rotate(2deg) } }
+[data-motion="off"] [class*="bo-anim"] { animation: none !important; }

@@ -373,6 +373,11 @@ async function runHostCommand(e: GameEngine, raw: unknown) {
       return e.media(m.action === "pause" ? "pause" : m.action === "restart" ? "restart" : "play", m.segment === "reveal" ? "reveal" : m.segment === "question" ? "question" : undefined);
     case "prev":
       return e.prevQuestion();
+    case "midnight":
+      return e.midnightCmd(str(m.op, 10));
+    case "resetSession":
+      if (!m.force) throw new CommandError("Quiz opnieuw beginnen?", "Alle antwoorden, punten en voortgang van deze quiz worden gewist. De teams blijven aangemeld. De andere quiz merkt hier niets van.");
+      return e.resetSession();
     case "adjes":
       return e.adjesCmd({
         op: str(m.op, 20),

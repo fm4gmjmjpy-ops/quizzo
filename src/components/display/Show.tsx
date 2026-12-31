@@ -11,6 +11,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Phase, PublicQuestion, PublicTeam, RevealInfo } from "@/shared/game";
 import { TeamAvatar } from "@/components/stage";
 import { cn } from "@/components/ui";
+import { useEdition, useT } from "@/components/i18n";
 
 /** deterministisch ‘willekeurig’, zodat server en client hetzelfde tekenen */
 const rnd = (i: number, salt = 1) => {
@@ -162,6 +163,8 @@ export function RoundAmbience({ theme }: { theme: string }) {
 /* ------------------------------------------------------------------ */
 
 export function CinemaStage({ q, phase, reveal }: { q: PublicQuestion; phase: Phase; reveal: RevealInfo | null }) {
+  const t = useT();
+  const bo = useEdition() === "bologna";
   return (
     <div className="relative mt-[0.9em] flex min-h-0 flex-1 flex-col">
       <motion.p key={q.id + "c"} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="font-display mb-[0.5em] text-center text-[2.1em] font-bold text-offwhite">
@@ -201,7 +204,7 @@ export function CinemaStage({ q, phase, reveal }: { q: PublicQuestion; phase: Ph
           {reveal && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black via-black/80 to-transparent pb-[1.2em] pt-[4em] text-center">
               <motion.p initial={{ letterSpacing: "1em", opacity: 0 }} animate={{ letterSpacing: "0.35em", opacity: 1 }} transition={{ duration: 1.2 }} className="text-[1.2em] font-bold uppercase text-gold">
-                Wereldpremière · Huize PSMR Pictures
+                {bo ? "World premiere · La Grande Notte Pictures" : "Wereldpremière · Huize PSMR Pictures"}
               </motion.p>
               <motion.p initial={{ scale: 1.6, opacity: 0, filter: "blur(12px)" }} animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }} transition={{ delay: 0.5, duration: 0.9, ease: [0.16, 1, 0.3, 1] }} className="title-xl gold-text text-[5.4em] leading-none">
                 {reveal.answerText}
@@ -210,7 +213,7 @@ export function CinemaStage({ q, phase, reveal }: { q: PublicQuestion; phase: Ph
           )}
         </AnimatePresence>
       </div>
-      {!reveal && phase !== "QUESTION_PREVIEW" && <p className="mt-[0.6em] text-center text-[1.4em] text-white/70">Typ de filmtitel op je telefoon</p>}
+      {!reveal && phase !== "QUESTION_PREVIEW" && <p className="mt-[0.6em] text-center text-[1.4em] text-white/70">{t("Typ de filmtitel op je telefoon")}</p>}
     </div>
   );
 }
@@ -220,11 +223,12 @@ export function CinemaStage({ q, phase, reveal }: { q: PublicQuestion; phase: Ph
 /* ------------------------------------------------------------------ */
 
 export function LiveAnswers({ teams, answeredIds, eligible }: { teams: PublicTeam[]; answeredIds: string[]; eligible?: string[] | null }) {
+  const t = useT();
   const pool = (eligible ? teams.filter((t) => eligible.includes(t.id)) : teams).slice(0, 36);
   const done = new Set(answeredIds);
   if (!pool.length) return null;
   return (
-    <div className="flex max-w-[34em] flex-wrap gap-[0.3em]" aria-label={`${answeredIds.length} teams hebben geantwoord`}>
+    <div className="flex max-w-[34em] flex-wrap gap-[0.3em]" aria-label={t("{n} teams hebben geantwoord", { n: answeredIds.length })}>
       {pool.map((t) => (
         <motion.span key={t.id} animate={done.has(t.id) ? { scale: [1, 1.35, 1], opacity: 1 } : { scale: 1, opacity: 0.28 }} transition={{ duration: 0.45 }} className={cn("rounded-full", done.has(t.id) && "ring-[0.15em] ring-good")} title={t.name}>
           <TeamAvatar avatar={t.avatar} name={t.name} photo={t.photo} size="1.7em" />

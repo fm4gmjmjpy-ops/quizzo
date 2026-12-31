@@ -6,7 +6,7 @@ import type { Snapshot } from "./engine/scoring";
 
 export async function listQuizzes(hostId: string) {
   return q(
-    `SELECT z.id, z.title, z.description, z.status, z.is_demo, z.updated_at, z.created_at,
+    `SELECT z.id, z.title, z.description, z.status, z.is_demo, z.updated_at, z.created_at, z.settings->>'edition' AS edition,
             (SELECT count(*) FROM rounds r WHERE r.quiz_id = z.id)::int AS rounds,
             (SELECT count(*) FROM questions x JOIN rounds r ON r.id = x.round_id WHERE r.quiz_id = z.id)::int AS questions,
             (SELECT count(*) FROM sessions s WHERE s.quiz_id = z.id AND NOT s.is_test)::int AS plays
@@ -170,10 +170,20 @@ export async function createSession(hostId: string, quizId: string, opts: { test
 
 export async function listSessions(hostId: string) {
   return q(
-    `SELECT s.id, s.code, s.title, s.status, s.is_test, s.created_at, s.finished_at, s.quiz_id, s.display_key,
+    `SELECT s.id, s.code, s.title, s.status, s.is_test, s.created_at, s.finished_at, s.quiz_id, s.display_key, s.snapshot->'quiz'->'settings'->>'edition' AS edition,
             s.state->>'phase' AS phase,
             (SELECT count(*) FROM teams t WHERE t.session_id = s.id AND NOT t.removed)::int AS teams
        FROM sessions s WHERE s.host_id = $1 AND s.status <> 'archived' ORDER BY s.created_at DESC LIMIT 100`,
     [hostId],
   );
+}
+
+/** taal en editie van een (lopende) sessie op spelcode, voor de eerste weergave van scherm en telefoon */
+export async function sessionLocale(code: string): Promise<{ lang: "nl" | "en"; edition: "psmr" | "bologna" }> {
+  const row = await q1<{ lang: string | null; edition: string | null }>(
+    `SELECT snapshot->'quiz'->'settings'->>'language' AS lang, snapshot->'quiz'->'settings'->>'edition' AS edition
+       FROM sessions WHERE code = $1 AND status <> 'archived' ORDER BY created_at DESC LIMIT 1`,
+    [code],
+  ).catch(() => null);
+  return { lang: row?.lang === "en" ? "en" : "nl", edition: row?.edition === "bologna" ? "bologna" : "psmr" };
 }

@@ -170,6 +170,26 @@ export const ADJE_ALTERNATIVES = [
 
 export const ADJE_FREE_CHOICE = "Een slok naar keuze, iets alcoholvrijs of een alternatieve opdracht";
 
+/** The Aperitivo Ceremony (Bologna): dezelfde 8 plekken, Engels en Italiaans getint */
+export const ADJE_ALTERNATIVES_EN = [
+  "Sing the chorus of an Italian classic (Volare counts)",
+  "Lead a conga line around the table",
+  "Impersonate the quizmaster for ten seconds",
+  "Raise a toast to Bologna",
+  "Share your worst New Year's resolution for 2027",
+  "Ten squats for the honour of the team",
+  "Give the team that chose you an over-the-top Italian compliment",
+  "Deliver a dramatic acceptance speech, Oscar-style",
+] as const;
+export const ADJE_FREE_CHOICE_EN = "A sip of your choice, something alcohol-free or an alternative task";
+
+export function adjeTasks(lang: "nl" | "en" | undefined): readonly string[] {
+  return lang === "en" ? ADJE_ALTERNATIVES_EN : ADJE_ALTERNATIVES;
+}
+export function adjeFree(lang: "nl" | "en" | undefined) {
+  return lang === "en" ? ADJE_FREE_CHOICE_EN : ADJE_FREE_CHOICE;
+}
+
 export interface GameState {
   phase: Phase;
   cursor: Cursor;
@@ -233,6 +253,10 @@ export interface GameState {
   adjes: AdjesState | null;
   /** rondes waarvoor de Adjes-afrekening al is gedaan of overgeslagen */
   adjesDone: string[];
+  /** middernachtviering (overlay; de quiz zelf blijft staan waar hij was) */
+  midnight: { startedAt: number } | null;
+  /** klok ‘middernacht in Bologna’ in wachtkamer/pauze tonen */
+  midnightClock: boolean;
 }
 
 export function initialState(): GameState {
@@ -280,6 +304,8 @@ export function initialState(): GameState {
     wagers: {},
     adjes: null,
     adjesDone: [],
+    midnight: null,
+    midnightClock: true,
   };
 }
 
@@ -401,7 +427,7 @@ export interface PublicView {
   phase: Phase;
   version: number;
   serverNow: number;
-  settings: Pick<QuizSettings, "playMode" | "revealMode" | "showLeaderboards" | "allowChange" | "sound" | "sounds" | "breakMessage"> & {
+  settings: Pick<QuizSettings, "playMode" | "revealMode" | "showLeaderboards" | "allowChange" | "sound" | "sounds" | "breakMessage" | "edition" | "language" | "subtitle"> & {
     mechanics: QuizSettings["mechanics"];
   };
   rounds: PublicRound[];
@@ -444,6 +470,8 @@ export interface PublicView {
   /** teams die bij de huidige vraag al hebben geantwoord (alleen wie, nooit wat) */
   answeredIds: string[];
   adjes: (AdjesState & { secret: boolean }) | null;
+  midnight: { startedAt: number } | null;
+  midnightClock: boolean;
   /** rondepunten van de huidige ronde (voor het rondeklassement) */
   roundRanking: { teamId: string; name: string; avatar: string; points: number; rank: number }[] | null;
 }

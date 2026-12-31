@@ -9,8 +9,11 @@ import { remainingOf, useServerTime } from "@/lib/realtime";
 import { PHASE_LABELS, QUESTION_PHASES } from "@/shared/game";
 import { QUESTION_TYPE_LABELS } from "@/shared/quiz";
 import { useLive } from "./ctx";
+import { useT, useTE } from "@/components/i18n";
 
 export function StagePanel() {
+  const tr = useT();
+  const te = useTE();
   const { v, send } = useLive();
   const h = v.host;
   const running = v.timer.running || v.phase === "COUNTDOWN";
@@ -25,9 +28,9 @@ export function StagePanel() {
       <div className="min-w-0">
         <div className="mb-2 flex items-center justify-between text-xs text-muted">
           <span className="inline-flex items-center gap-1.5 font-semibold">
-            <Eye className="size-3.5" /> Op het grote scherm
+            <Eye className="size-3.5" /> {tr("Op het grote scherm")}
           </span>
-          <span>{PHASE_LABELS[v.phase]}</span>
+          <span>{tr(PHASE_LABELS[v.phase])}</span>
         </div>
         <StagePreview accent={v.round?.color} background={v.background}>
           {(em) =>
@@ -49,8 +52,8 @@ export function StagePanel() {
               />
             ) : (
               <div className="flex size-full flex-col items-center justify-center p-[2em] text-center">
-                <span className="font-display text-[3.6em] font-extrabold leading-tight">{screenTitle(v)}</span>
-                <span className="mt-[0.6em] text-[1.6em] text-white/65">{screenSub(v)}</span>
+                <span className="font-display text-[3.6em] font-extrabold leading-tight">{screenTitle(v, tr)}</span>
+                <span className="mt-[0.6em] text-[1.6em] text-white/65">{screenSub(v, tr)}</span>
               </div>
             )
           }
@@ -63,18 +66,18 @@ export function StagePanel() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
               <span className="font-semibold text-fg">{q.roundTitle}</span>
-              <span>· vraag {h.cursor.q + 1}</span>
+              <span>{tr("· vraag")} {h.cursor.q + 1}</span>
               <Badge>{QUESTION_TYPE_LABELS[q.type]}</Badge>
-              {q.special !== "none" && <Badge tone="gold">{q.special === "bomb" ? "Bomvraag" : q.special === "bonus" ? "Bonus" : "Alles-of-niets"}</Badge>}
-              {h.state.invalidated.includes(q.id) && <Badge tone="bad">Vervallen</Badge>}
-              {v.question && v.question.attempt > 1 && <Badge tone="cyan">Poging {v.question.attempt}</Badge>}
+              {q.special !== "none" && <Badge tone="gold">{q.special === "bomb" ? tr("Bomvraag") : q.special === "bonus" ? tr("Bonus") : tr("Alles-of-niets")}</Badge>}
+              {h.state.invalidated.includes(q.id) && <Badge tone="bad">{tr("Vervallen")}</Badge>}
+              {v.question && v.question.attempt > 1 && <Badge tone="cyan">{tr("Poging")} {v.question.attempt}</Badge>}
             </div>
-            <p className="mt-1.5 line-clamp-3 text-[17px] font-semibold leading-snug">{q.text || "(vraag zonder tekst)"}</p>
+            <p className="mt-1.5 line-clamp-3 text-[17px] font-semibold leading-snug">{q.text || tr("(vraag zonder tekst)")}</p>
             <div className="mt-3 rounded-xl bg-good/10 px-3 py-2 ring-1 ring-good/30">
-              <span className="text-xs font-semibold text-good">Correct antwoord</span>
+              <span className="text-xs font-semibold text-good">{tr("Correct antwoord")}</span>
               <p className="font-semibold">{q.solutionText || "—"}</p>
-              {q.solution.accepted.length > 1 && q.type === "open" && <p className="mt-0.5 text-xs text-muted">Ook goed: {q.solution.accepted.slice(1).join(", ")}</p>}
-              {q.type === "number" && q.solution.tolerance > 0 && <p className="mt-0.5 text-xs text-muted">Afwijking toegestaan: ±{q.solution.tolerance}</p>}
+              {q.solution.accepted.length > 1 && q.type === "open" && <p className="mt-0.5 text-xs text-muted">{tr("Ook goed:")} {q.solution.accepted.slice(1).join(", ")}</p>}
+              {q.type === "number" && q.solution.tolerance > 0 && <p className="mt-0.5 text-xs text-muted">{tr("Afwijking toegestaan: ±")}{q.solution.tolerance}</p>}
             </div>
             {q.notes && (
               <div className="mt-2 flex gap-2 rounded-xl bg-gold/10 px-3 py-2 text-sm ring-1 ring-gold/25">
@@ -87,10 +90,10 @@ export function StagePanel() {
           <div className="flex-1 text-sm text-muted">
             {v.phase === "LOBBY" ? (
               <p>
-                <span className="font-semibold text-fg">{v.teams.length}</span> {v.settings.playMode === "teams" ? "teams" : "spelers"} aangemeld. Start de quiz wanneer iedereen binnen is.
+                <span className="font-semibold text-fg">{v.teams.length}</span> {v.settings.playMode === "teams" ? tr("teams") : tr("spelers")} {tr("aangemeld. Start de quiz wanneer iedereen binnen is.")}
               </p>
             ) : (
-              <p>{PHASE_LABELS[v.phase]}</p>
+              <p>{tr(PHASE_LABELS[v.phase])}</p>
             )}
           </div>
         )}
@@ -105,13 +108,13 @@ export function StagePanel() {
                 {v.answeredCount}
                 <span className="text-muted">/{v.eligibleCount}</span>
               </span>
-              <span className="block text-xs text-muted">geantwoord</span>
+              <span className="block text-xs text-muted">{tr("geantwoord")}</span>
             </div>
           )}
           <NextButton className="ml-auto hidden lg:inline-flex" />
         </div>
         <p className="mt-2 hidden text-right text-xs text-muted lg:block">
-          {h.next.label !== "—" && <>Sneltoetsen: → of Enter volgende · ← vorige · spatie timer · R onthullen · S stand · L aanmelden · P pauze · ? overzicht</>}
+          {h.next.label !== "—" && <>{tr("Sneltoetsen: → of Enter volgende · ← vorige · spatie timer · R onthullen · S stand · L aanmelden · P pauze · ? overzicht")}</>}
         </p>
       </div>
 
@@ -119,7 +122,7 @@ export function StagePanel() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 p-3 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur-md lg:hidden">
         <div className="flex items-center gap-2">
           {inQuestion && (v.phase === "QUESTION_ACTIVE" || v.phase === "QUESTION_PAUSED") && (
-            <Button size="xl" className="!px-4" onClick={() => send({ type: "toggleTimer" })} aria-label={v.phase === "QUESTION_PAUSED" ? "Hervatten" : "Pauzeren"}>
+            <Button size="xl" className="!px-4" onClick={() => send({ type: "toggleTimer" })} aria-label={v.phase === "QUESTION_PAUSED" ? tr("Hervatten") : tr("Pauzeren")}>
               {remaining !== null ? `${Math.ceil(remaining / 1000)}s` : "∞"}
             </Button>
           )}
@@ -131,43 +134,44 @@ export function StagePanel() {
 }
 
 export function NextButton({ className }: { className?: string }) {
+  const te = useTE();
   const { v, send } = useLive();
   const n = v.host.next;
   if (n.action === "none" || n.label === "—") return null;
   return (
     <Button variant="primary" size="xl" className={cn("min-w-0", className)} onClick={() => send({ type: "next" })} kbd="→">
-      <span className="truncate">{n.label}</span>
+      <span className="truncate">{te(n.label)}</span>
       <ArrowRight className="size-5 shrink-0" />
     </Button>
   );
 }
 
-function screenTitle(v: ReturnType<typeof useLive>["v"]) {
+function screenTitle(v: ReturnType<typeof useLive>["v"], tr: (s: string, x?: Record<string, string | number>) => string) {
   switch (v.phase) {
     case "LOBBY":
       return v.title;
     case "QUIZ_INTRO":
       return v.title;
     case "TEAMS_PARADE":
-      return "De teams";
+      return tr("De teams");
     case "ROUND_INTRO":
-      return v.round ? `Ronde ${v.round.number}: ${v.round.title}` : "Ronde";
+      return v.round ? `${tr("Ronde {n}", { n: v.round.number })}: ${v.round.title}` : tr("Ronde");
     case "ROUND_END":
-      return v.round ? `Rondeklassement ${v.round.title}` : "Rondeklassement";
+      return v.round ? `${tr("Rondeklassement")} ${v.round.title}` : tr("Rondeklassement");
     case "ADJES":
-      return v.adjes ? `De Adjes-afrekening: ${["intro", "rondeverliezers", "winnaars kiezen", "afrekening"][v.adjes.step]}` : "De Adjes-afrekening";
+      return v.adjes ? `${tr("De Adjes-afrekening")}: ${tr(["Intro", "Rondeverliezers", "Winnaars kiezen", "Afrekening"][v.adjes.step] ?? "")}` : tr("De Adjes-afrekening");
     case "LEADERBOARD":
-      return v.leaderboardHidden ? "Geheime tussenstand" : "Algemene tussenstand";
+      return v.leaderboardHidden ? tr("Geheime tussenstand") : tr("Algemene tussenstand");
     case "BREAK":
-      return "Pauze";
+      return tr("Pauze");
     case "WHEEL":
-      return "Rad van fortuin";
+      return tr("Rad van fortuin");
     case "FINAL_INTRO":
-      return "De einduitslag";
+      return tr("De einduitslag");
     case "FINAL_PODIUM":
-      return "Podium";
+      return tr("Podium");
     case "FINISHED":
-      return "Einduitslag";
+      return tr("Einduitslag");
     case "WRAPPED":
       return "Quiz Wrapped";
     default:
@@ -175,16 +179,16 @@ function screenTitle(v: ReturnType<typeof useLive>["v"]) {
   }
 }
 
-function screenSub(v: ReturnType<typeof useLive>["v"]) {
+function screenSub(v: ReturnType<typeof useLive>["v"], tr: (s: string, x?: Record<string, string | number>) => string) {
   switch (v.phase) {
     case "LOBBY":
-      return `${v.teams.length} aangemeld · code ${v.code}`;
+      return tr("{n} aangemeld · code {c}", { n: v.teams.length, c: v.code });
     case "BREAK":
       return v.breakInfo?.message ?? "";
     case "FINAL_PODIUM":
-      return `Stap ${v.podiumStep} van ${v.host.state.podiumSteps}`;
+      return tr("Stap {a} van {b}", { a: v.podiumStep, b: v.host.state.podiumSteps });
     case "WRAPPED":
-      return `Dia ${v.wrappedSlide + 1}`;
+      return tr("Dia {n}", { n: v.wrappedSlide + 1 });
     default:
       return "";
   }

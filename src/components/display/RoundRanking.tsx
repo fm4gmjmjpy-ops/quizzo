@@ -6,9 +6,12 @@ import { useEffect } from "react";
 import type { PublicRound, PublicView } from "@/shared/game";
 import { fireConfetti, TeamAvatar } from "@/components/stage";
 import { cn } from "@/components/ui";
+import { useEdition, useT } from "@/components/i18n";
 
 /** Rondeklassement: uitsluitend de punten van de zojuist gespeelde ronde */
 export function RoundRankingStage({ rows, round, adjesNext }: { rows: NonNullable<PublicView["roundRanking"]>; round: PublicRound; adjesNext: boolean }) {
+  const t = useT();
+  const bo = useEdition() === "bologna";
   const max = Math.max(1, ...rows.map((r) => r.points));
   const shown = rows.slice(0, 12);
   const top = rows.filter((r) => r.rank === 1 && r.points > 0);
@@ -19,15 +22,15 @@ export function RoundRankingStage({ rows, round, adjesNext }: { rows: NonNullabl
     <div className="flex size-full flex-col px-[5em] py-[3em]">
       <header className="mb-[1.4em] flex items-end justify-between gap-[2em]">
         <div>
-          <p className="label-caps text-[1.3em] text-red">Ronde {round.number} · {round.title}</p>
-          <h1 className="title-xl text-[4.8em] leading-none">Rondeklassement</h1>
-          <p className="mt-[0.3em] text-[1.3em] text-white/60">Alleen de punten van deze ronde. De algemene tussenstand volgt{adjesNext ? " na de Adjes-afrekening" : ""}.</p>
+          <p className="label-caps text-[1.3em] text-red">{t("Ronde {n}", { n: round.number })} · {round.title}</p>
+          <h1 className="title-xl text-[4.8em] leading-none">{t("Rondeklassement")}</h1>
+          <p className="mt-[0.3em] text-[1.3em] text-white/60">{t("Alleen de punten van deze ronde.")} {adjesNext ? (bo ? "The overall standings follow after the Aperitivo Ceremony." : "De algemene tussenstand volgt na de Adjes-afrekening.") : t("De algemene tussenstand volgt.")}</p>
         </div>
         {top.length > 0 && (
           <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1.2, type: "spring" }} className="flex items-center gap-[0.6em] bg-gold/10 px-[1.2em] py-[0.6em] ring-1 ring-gold/50">
             <Trophy className="size-[2.2em] text-gold" />
             <div>
-              <p className="label-caps text-[1em] text-gold">Rondewinnaar</p>
+              <p className="label-caps text-[1em] text-gold">{t("Rondewinnaar")}</p>
               <p className="title-lg gold-text text-[2em] leading-tight">{top.map((t) => t.name).join(" & ")}</p>
             </div>
           </motion.div>
@@ -50,7 +53,7 @@ export function RoundRankingStage({ rows, round, adjesNext }: { rows: NonNullabl
           );
         })}
       </ol>
-      {rows.length > shown.length && <p className="mt-[0.6em] text-[1.2em] text-white/50">en nog {rows.length - shown.length} teams</p>}
+      {rows.length > shown.length && <p className="mt-[0.6em] text-[1.2em] text-white/50">{t("en nog {n} teams", { n: rows.length - shown.length })}</p>}
     </div>
   );
 }

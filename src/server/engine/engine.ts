@@ -656,6 +656,9 @@ export class GameEngine {
         sound: this.settings.sound,
         sounds: this.settings.sounds,
         breakMessage: this.settings.breakMessage,
+        edition: this.settings.edition,
+        language: this.settings.language,
+        subtitle: this.settings.subtitle,
         mechanics: this.settings.mechanics,
       },
       rounds: this.snapshot.rounds.map((x, i) => this.publicRound(x, i)),
@@ -705,6 +708,8 @@ export class GameEngine {
       volume: this.state.av ? (this.state.av.muted ? 0 : this.state.av.volume) : this.settings.volume ?? 70,
       motion: this.state.av?.motion ?? this.settings.motion ?? "full",
       answeredIds: qn && ["QUESTION_ACTIVE", "QUESTION_PAUSED", "QUESTION_CLOSED"].includes(st.phase) ? this.currentAnswers(qn.id).filter((a) => eligible.includes(a.team_id)).map((a) => a.team_id) : [],
+      midnight: st.midnight ?? null,
+      midnightClock: st.midnightClock !== false,
       adjes: st.phase === "ADJES" && st.adjes ? { ...st.adjes, secret: hidden, points: hidden ? {} : st.adjes.points } : null,
       roundRanking,
     };
@@ -1184,6 +1189,13 @@ export class GameEngine {
   finishAdjes() {
     const a = this.state.adjes;
     if (a && !this.state.adjesDone.includes(a.roundId)) this.state.adjesDone.push(a.roundId);
+  }
+
+  /** middernachtviering starten of afsluiten; fase, scores en timer blijven ongemoeid */
+  midnightCmd(op: string) {
+    if (op === "clock") this.state.midnightClock = this.state.midnightClock === false;
+    else this.state.midnight = op === "start" ? { startedAt: this.now() } : null;
+    this.bump();
   }
 
   /** quizmaster-bediening van de Adjes-afrekening */
@@ -2081,6 +2093,26 @@ export class GameEngine {
       await this.submitAnswer(t.id, qn.id, this.attemptOf(qn.id), fakePayload(qn)).then(() => n++, () => {});
     }
     return { added: n };
+  }
+
+  /** Quiz opnieuw beginnen: terug naar de wachtkamer, teams blijven aangemeld, antwoorden/correcties/voortgang weg.
+   *  Raakt alleen DEZE sessie (alles is op session_id of op teams van deze sessie). */
+  async resetSession() {
+    const ids = [...this.teams.keys()];
+    if (ids.length) {
+      await q(`DELETE FROM answers WHERE team_id = ANY($1::uuid[])`, [ids]);
+      await q(`UPDATE teams SET joker_round_id = NULL WHERE session_id = $1`, [this.id]);
+    }
+    await q(`DELETE FROM score_adjustments WHERE session_id = $1`, [this.id]).catch(() => {});
+    for (const t of this.teams.values()) t.joker_round_id = null;
+    this.answers = [];
+    this.adjustments = [];
+    this.undo = [];
+    const keep = { locked: this.state.locked, blockedNames: this.state.blockedNames, version: this.state.version };
+    this.state = { ...initialState(), ...keep };
+    this.touchData();
+    this.bump();
+    return { reset: true };
   }
 
   async clearTestData() {

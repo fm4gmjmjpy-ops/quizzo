@@ -12,8 +12,12 @@ import { AnswerInput } from "@/components/player/AnswerInputs";
 import { AnimatedNumber, fireConfetti, Logo, StageBackground, TeamAvatar, TimeBar } from "@/components/stage";
 import { EffectImage } from "@/components/stage/media";
 import { cn } from "@/components/ui";
-import { quip } from "@/shared/quips";
-import { ADJE_ALTERNATIVES, ADJE_FREE_CHOICE } from "@/shared/game";
+import { quip, type Edition } from "@/shared/quips";
+import type { Lang } from "@/shared/i18n";
+import { AVATARS_BOLOGNA, AVATARS_PSMR } from "@/shared/quiz";
+import { avatarLabel } from "@/components/stage";
+import { adjeFree, adjeTasks } from "@/shared/game";
+import { I18nProvider, useEdition, useLang, useT, useTE } from "@/components/i18n";
 
 const storeKey = (code: string) => `qz:team:${code}`;
 
@@ -31,7 +35,15 @@ function loadSaved(code: string): Saved | null {
   }
 }
 
-export default function PlayerApp({ code }: { code: string }) {
+export default function PlayerApp({ code, initial }: { code: string; initial?: { lang: Lang; edition: Edition } }) {
+  return (
+    <I18nProvider lang={initial?.lang} edition={initial?.edition}>
+      <PlayerRoot code={code} />
+    </I18nProvider>
+  );
+}
+
+function PlayerRoot({ code }: { code: string }) {
   const [saved, setSaved] = useState<Saved | null | undefined>(undefined);
   useEffect(() => setSaved(loadSaved(code)), [code]);
   if (saved === undefined) return <Shell><Centered><Loader2 className="size-8 animate-spin text-white/60" /></Centered></Shell>;
@@ -58,8 +70,10 @@ export default function PlayerApp({ code }: { code: string }) {
 }
 
 function Shell({ children, accent }: { children: React.ReactNode; accent?: string }) {
+  const t = useT();
+  const te = useTE();
   return (
-    <main className="relative min-h-[100dvh] overflow-hidden bg-ink text-white">
+    <main data-edition={useEdition()} className="relative min-h-[100dvh] overflow-hidden bg-ink text-white">
       <StageBackground beams={false} accent={accent} intensity={0.7} />
       <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-[max(env(safe-area-inset-top),12px)]">{children}</div>
     </main>
@@ -75,10 +89,14 @@ function Centered({ children, className }: { children: React.ReactNode; classNam
 /* ================================================================== */
 
 function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => void }) {
+  const t = useT();
+  const te = useTE();
   const [info, setInfo] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [avatar, setAvatar] = useState<string>(() => AVATARS[Math.floor(Math.random() * AVATARS.length)]);
+  const bo = useEdition() === "bologna";
+  const avatarList: readonly string[] = bo ? AVATARS_BOLOGNA : AVATARS_PSMR;
+  const [avatar, setAvatar] = useState<string>(() => avatarList[Math.floor(Math.random() * avatarList.length)]);
   const [busy, setBusy] = useState(false);
   const [recover, setRecover] = useState(false);
   const [rc, setRc] = useState("");
@@ -90,7 +108,7 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
       if (!alive) return;
       if (res.ok) setInfo(res);
       else if (res.error?.includes("Geen verbinding")) setTimeout(run, 1200);
-      else setError(res.error ?? "Er ging iets mis.");
+      else setError(te(res.error ?? "Er ging iets mis."));
     };
     const t = setTimeout(run, 150);
     return () => {
@@ -106,7 +124,7 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
     const res = await emitAck("player:join", { code, name, avatar });
     setBusy(false);
     if (res.ok) onJoined({ token: res.token, teamId: res.teamId });
-    else setError(res.error ?? "Deelnemen mislukt.");
+    else setError(te(res.error ?? "Deelnemen mislukt."));
   };
   const doRecover = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +133,7 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
     const res = await emitAck("player:recover", { code, recoveryCode: rc });
     setBusy(false);
     if (res.ok) onJoined({ token: res.token, teamId: res.teamId });
-    else setError(res.error ?? "Herstellen mislukt.");
+    else setError(te(res.error ?? "Herstellen mislukt."));
   };
 
   if (!info && !error)
@@ -123,7 +141,7 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
       <Shell>
         <Centered>
           <Loader2 className="size-8 animate-spin text-white/60" />
-          <p className="mt-3 text-white/60">Quiz zoeken…</p>
+          <p className="mt-3 text-white/60">{t("Quiz zoeken…")}</p>
         </Centered>
       </Shell>
     );
@@ -134,7 +152,7 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
           <Logo size="md" />
           <p className="max-w-xs text-lg text-white/80">{error}</p>
           <Link href="/join" className="rounded-2xl bg-white/10 px-5 py-3 font-semibold">
-            Andere code invoeren
+            {t("Andere code invoeren")}
           </Link>
         </Centered>
       </Shell>
@@ -148,20 +166,20 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
         <span className="font-display tabular rounded-full bg-white/10 px-3 py-1 text-sm font-bold">{code.slice(0, 3)} {code.slice(3)}</span>
       </header>
       <div className="mt-4 flex-1">
-        <p className="text-sm font-medium text-cyan">Je doet mee aan</p>
+        <p className="text-sm font-medium text-cyan">{t("Je doet mee aan")}</p>
         <h1 className="font-display mt-1 text-balance text-3xl font-extrabold leading-tight">{info.title}</h1>
         {closed && !recover ? (
           <div className="mt-8 rounded-3xl bg-white/[0.06] p-5 ring-1 ring-white/10">
-            <p className="text-lg font-semibold">{info.finished ? "Deze quiz is al afgelopen." : info.locked ? "Deelnemen is op dit moment gesloten." : "De quiz is al begonnen."}</p>
-            <p className="mt-1 text-white/60">Was je al aangemeld? Gebruik de herstelcode van je team.</p>
+            <p className="text-lg font-semibold">{info.finished ? t("Deze quiz is al afgelopen.") : info.locked ? t("Deelnemen is op dit moment gesloten.") : t("De quiz is al begonnen.")}</p>
+            <p className="mt-1 text-white/60">{t("Was je al aangemeld? Gebruik de herstelcode van je team.")}</p>
             <button onClick={() => setRecover(true)} className="mt-4 flex items-center gap-2 font-semibold text-cyan">
-              <KeyRound className="size-4" /> Team herstellen
+              <KeyRound className="size-4" /> {t("Team herstellen")}
             </button>
           </div>
         ) : recover ? (
           <form onSubmit={doRecover} className="mt-8 flex flex-col gap-4">
             <label className="block">
-              <span className="mb-2 block font-semibold">Herstelcode van je team</span>
+              <span className="mb-2 block font-semibold">{t("Herstelcode van je team")}</span>
               <input
                 value={rc}
                 onChange={(e) => setRc(e.target.value.toUpperCase().slice(0, 8))}
@@ -169,41 +187,41 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
                 autoCapitalize="characters"
                 className="font-display h-16 w-full rounded-2xl bg-white/[0.08] px-5 text-center text-3xl font-bold tracking-[0.15em] ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-cyan"
               />
-              <span className="mt-2 block text-sm text-white/55">Deze code staat op het scherm van het andere apparaat van je team, of vraag hem aan de quizmaster.</span>
+              <span className="mt-2 block text-sm text-white/55">{t("Deze code staat op het scherm van het andere apparaat van je team, of vraag hem aan de quizmaster.")}</span>
             </label>
             {error && <p className="rounded-xl bg-bad/15 px-4 py-3 text-sm font-medium text-[#ffc0c8]">{error}</p>}
             <button disabled={busy || rc.replace(/[^A-Z0-9]/g, "").length < 6} className="h-14 rounded-2xl bg-cyan text-lg font-bold text-ink disabled:opacity-40">
-              {busy ? "Bezig…" : "Herstellen"}
+              {busy ? t("Bezig…") : t("Herstellen")}
             </button>
             <button type="button" onClick={() => setRecover(false)} className="text-white/60">
-              Terug
+              {t("Terug")}
             </button>
           </form>
         ) : (
           <form onSubmit={join} className="mt-7 flex flex-col gap-6">
             <label className="block">
-              <span className="mb-2 block font-semibold">{team ? "Teamnaam" : "Je naam"}</span>
+              <span className="mb-2 block font-semibold">{team ? t("Teamnaam") : t("Je naam")}</span>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value.slice(0, 28))}
-                placeholder={team ? "Bijv. De Kenners" : "Bijv. Sanne"}
+                placeholder={team ? (bo ? "E.g. The Spritz Scholars" : "Bijv. De Kenners") : bo ? "E.g. Giulia" : "Bijv. Sanne"}
                 autoComplete="off"
                 enterKeyHint="go"
                 className="h-16 w-full rounded-2xl bg-white/[0.08] px-5 text-xl font-semibold ring-1 ring-white/15 placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-cyan"
               />
             </label>
             <fieldset>
-              <legend className="mb-3 font-semibold">Kies een avatar</legend>
-              <p className="-mt-2 mb-2 text-xs text-white/55">{EINDHOVEN_AVATARS[avatar]?.label ?? "Eigen foto kun je na het aanmelden uploaden"}</p>
+              <legend className="mb-3 font-semibold">{t("Kies een avatar")}</legend>
+              <p className="-mt-2 mb-2 text-xs text-white/55">{avatarLabel(avatar) !== avatar ? avatarLabel(avatar) : t("Eigen foto kun je na het aanmelden uploaden")}</p>
               <div className="grid grid-cols-5 gap-2.5">
-                {AVATARS.map((a) => (
+                {avatarList.map((a) => (
                   <button
                     type="button"
                     key={a}
                     onClick={() => setAvatar(a)}
                     aria-pressed={avatar === a}
-                    aria-label={EINDHOVEN_AVATARS[a]?.label ?? a}
-                    title={EINDHOVEN_AVATARS[a]?.label ?? a}
+                    aria-label={avatarLabel(a)}
+                    title={avatarLabel(a)}
                     className={cn("grid place-items-center rounded-2xl p-1 transition-all", avatar === a ? "scale-110 bg-white/15 ring-2 ring-cyan" : "opacity-75")}
                   >
                     <TeamAvatar avatar={a} name="" size={44} />
@@ -214,10 +232,10 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
             {error && <p className="rounded-xl bg-bad/15 px-4 py-3 text-sm font-medium text-[#ffc0c8]">{error}</p>}
             <div className="sticky bottom-3 flex flex-col gap-3 pb-2">
               <button disabled={busy || !name.trim()} className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-cyan text-xl font-bold text-ink shadow-[0_14px_40px_-14px_#F7F5F0] transition-transform active:scale-[0.98] disabled:opacity-40">
-                {busy ? <Loader2 className="size-5 animate-spin" /> : null} Deelnemen
+                {busy ? <Loader2 className="size-5 animate-spin" /> : null} {t("Deelnemen")}
               </button>
               <button type="button" onClick={() => setRecover(true)} className="text-sm text-white/55">
-                Al aangemeld op een ander apparaat? <span className="font-semibold text-white/80">Team herstellen</span>
+                {t("Al aangemeld op een ander apparaat?")} <span className="font-semibold text-white/80">{t("Team herstellen")}</span>
               </button>
             </div>
           </form>
@@ -232,6 +250,8 @@ function JoinFlow({ code, onJoined }: { code: string; onJoined: (s: Saved) => vo
 /* ================================================================== */
 
 function Game({ code, saved, onLost }: { code: string; saved: Saved; onLost: () => void }) {
+  const t = useT();
+  const te = useTE();
   const { state: v, status, error, helloResult } = useRealtime<PlayerView>(() => emitAck("player:hello", { code, token: saved.token }), [code, saved.token]);
   const [kicked, setKicked] = useState<string | null>(null);
 
@@ -253,9 +273,9 @@ function Game({ code, saved, onLost }: { code: string; saved: Saved; onLost: () 
       <Shell>
         <Centered className="gap-4">
           <CircleX className="size-14 text-bad" />
-          <p className="text-xl font-semibold">{kicked}</p>
+          <p className="text-xl font-semibold">{te(kicked)}</p>
           <button onClick={onLost} className="rounded-2xl bg-white/10 px-5 py-3 font-semibold">
-            Opnieuw deelnemen
+            {t("Opnieuw deelnemen")}
           </button>
         </Centered>
       </Shell>
@@ -265,7 +285,7 @@ function Game({ code, saved, onLost }: { code: string; saved: Saved; onLost: () 
       <Shell>
         <Centered className="gap-3">
           {status === "offline" ? <WifiOff className="size-9 text-white/60" /> : <Loader2 className="size-8 animate-spin text-white/60" />}
-          <p className="text-white/70">{error ?? (status === "offline" ? "Geen verbinding. We proberen het opnieuw…" : "Verbinden…")}</p>
+          <p className="text-white/70">{error ? te(error) : status === "offline" ? t("Geen verbinding. We proberen het opnieuw…") : t("Verbinden…")}</p>
         </Centered>
       </Shell>
     );
@@ -273,13 +293,15 @@ function Game({ code, saved, onLost }: { code: string; saved: Saved; onLost: () 
 }
 
 function TopBar({ v, status }: { v: PlayerView; status: string }) {
+  const t = useT();
+  const te = useTE();
   return (
     <header className="flex items-center gap-3 py-2">
       <TeamAvatar avatar={v.me.avatar} photo={v.me.photo} name={v.me.name} size={38} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold leading-tight">{v.me.name}</p>
         <p className="text-xs text-white/55">
-          {v.round && !["LOBBY", "QUIZ_INTRO", "TEAMS_PARADE"].includes(v.phase) ? `Ronde ${v.round.number} · ${v.round.title}` : v.title}
+          {v.round && !["LOBBY", "QUIZ_INTRO", "TEAMS_PARADE"].includes(v.phase) ? `${t("Ronde {n}", { n: v.round.number })} · ${v.round.title}` : v.title}
         </p>
       </div>
       {v.me.total !== null && (
@@ -287,7 +309,7 @@ function TopBar({ v, status }: { v: PlayerView; status: string }) {
           <p className="font-display tabular text-lg font-extrabold leading-none">
             <AnimatedNumber value={v.me.total} />
           </p>
-          <p className="text-[11px] text-white/55">{v.me.rank ? `plek ${v.me.rank}` : "punten"}</p>
+          <p className="text-[11px] text-white/55">{v.me.rank ? t("plek {n}", { n: v.me.rank }) : t("punten")}</p>
         </div>
       )}
       {status !== "online" && (
@@ -300,6 +322,8 @@ function TopBar({ v, status }: { v: PlayerView; status: string }) {
 }
 
 function GameView({ v, status }: { v: PlayerView; status: string }) {
+  const t = useT();
+  const te = useTE();
   const accent = v.round?.color;
   const qPhase = !!v.question && ["QUESTION_PREVIEW", "COUNTDOWN", "QUESTION_ACTIVE", "QUESTION_PAUSED", "QUESTION_CLOSED", "REVIEW", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION"].includes(v.phase);
   const [cardOpen, setCardOpen] = useState(false);
@@ -320,7 +344,7 @@ function GameView({ v, status }: { v: PlayerView; status: string }) {
       </AnimatePresence>
       {v.answerCard.length > 0 && !["QUESTION_ACTIVE", "COUNTDOWN"].includes(v.phase) && (
         <button onClick={() => setCardOpen(true)} className="mt-3 flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.08] font-semibold ring-1 ring-white/10">
-          <ListChecks className="size-5" /> Mijn antwoordkaart
+          <ListChecks className="size-5" /> {t("Mijn antwoordkaart")}
         </button>
       )}
       {v.reactionsEnabled && !["QUESTION_ACTIVE"].includes(v.phase) && <Reactions />}
@@ -332,6 +356,8 @@ function GameView({ v, status }: { v: PlayerView; status: string }) {
 /* ---------------- fases buiten een vraag ---------------- */
 
 function PhaseScreen({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
   const now = useServerTime(v.phase === "BREAK" || v.phase === "ROUND_END", 2);
   switch (v.phase) {
     case "LOBBY":
@@ -343,9 +369,9 @@ function PhaseScreen({ v }: { v: PlayerView }) {
           <div>
             <p className="font-display text-3xl font-extrabold">{v.me.name}</p>
             <p className="mt-3 flex items-center justify-center gap-2 text-lg font-semibold text-good">
-              <CircleCheck className="size-5" /> Je bent verbonden!
+              <CircleCheck className="size-5" /> {t("Je bent verbonden!")}
             </p>
-            <p className="mt-1 text-white/65">Wacht tot de quiz begint.</p>
+            <p className="mt-1 text-white/65">{t("Wacht tot de quiz begint.")}</p>
           </div>
           <TeamExtras v={v} />
         </Centered>
@@ -355,19 +381,19 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return (
         <Centered className="gap-4">
           <Sparkles className="size-12 text-gold" />
-          <p className="font-display text-3xl font-extrabold">De quiz begint!</p>
-          <p className="text-white/65">Kijk naar het grote scherm.</p>
+          <p className="font-display text-3xl font-extrabold">{t("De quiz begint!")}</p>
+          <p className="text-white/65">{t("Kijk naar het grote scherm.")}</p>
         </Centered>
       );
     case "ROUND_INTRO":
       return (
         <Centered className="gap-4">
           <p className="font-display text-lg font-bold" style={{ color: v.round?.color }}>
-            {v.round?.tiebreak ? "Beslissing" : `Ronde ${v.round?.number}`}
+            {v.round?.tiebreak ? t("Beslissing") : t("Ronde {n}", { n: v.round?.number ?? "" })}
           </p>
           <p className="font-display text-balance text-4xl font-extrabold leading-tight">{v.round?.title}</p>
           {v.round?.description && <p className="max-w-sm text-white/65">{v.round.description}</p>}
-          {v.round?.tiebreak && !v.me.eligible && <p className="rounded-xl bg-white/10 px-4 py-2 text-sm">Alleen de teams die gelijk staan spelen deze vraag.</p>}
+          {v.round?.tiebreak && !v.me.eligible && <p className="rounded-xl bg-white/10 px-4 py-2 text-sm">{t("Alleen de teams die gelijk staan spelen deze vraag.")}</p>}
           <TeamExtras v={v} />
         </Centered>
       );
@@ -376,13 +402,13 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return (
         <Centered className="gap-4">
           <Check className="size-12 text-good" />
-          <p className="font-display text-3xl font-extrabold">Einde van de ronde</p>
+          <p className="font-display text-3xl font-extrabold">{t("Einde van de ronde")}</p>
           {left !== null ? (
-            <p className="text-lg text-gold">Je kunt je antwoorden nog {left} seconden aanpassen.</p>
+            <p className="text-lg text-gold">{t("Je kunt je antwoorden nog {n} seconden aanpassen.", { n: left })}</p>
           ) : v.settings.revealMode !== "question" && !v.reviewing ? (
-            <p className="text-white/65">De antwoorden worden zo onthuld op het grote scherm.</p>
+            <p className="text-white/65">{t("De antwoorden worden zo onthuld op het grote scherm.")}</p>
           ) : (
-            <p className="text-white/65">Kijk naar het grote scherm.</p>
+            <p className="text-white/65">{t("Kijk naar het grote scherm.")}</p>
           )}
         </Centered>
       );
@@ -393,13 +419,13 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return (
         <Centered className="gap-3">
           <Trophy className="size-12 text-gold" />
-          <p className="font-display text-3xl font-extrabold">Tussenstand</p>
+          <p className="font-display text-3xl font-extrabold">{t("Tussenstand")}</p>
           {v.me.rank ? (
             <p className="text-xl">
-              Jullie staan op plek <span className="font-display font-extrabold text-gold">{v.me.rank}</span> met {v.me.total} punten
+              {t("Jullie staan op plek")} <span className="font-display font-extrabold text-gold">{v.me.rank}</span> {t("met {n} punten", { n: v.me.total ?? 0 })}
             </p>
           ) : (
-            <p className="text-white/65">{v.leaderboardHidden ? "De stand blijft geheim tot de finale!" : "Kijk naar het grote scherm."}</p>
+            <p className="text-white/65">{v.leaderboardHidden ? t("De stand blijft geheim tot de finale!") : t("Kijk naar het grote scherm.")}</p>
           )}
         </Centered>
       );
@@ -408,7 +434,7 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return (
         <Centered className="gap-4">
           <Coffee className="size-12 text-cyan" />
-          <p className="font-display text-3xl font-extrabold">Pauze</p>
+          <p className="font-display text-3xl font-extrabold">{t("Pauze")}</p>
           <p className="max-w-xs text-lg text-white/75">{v.breakInfo?.message}</p>
           {left !== null && (
             <p className="font-display tabular text-5xl font-extrabold">
@@ -422,8 +448,8 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return (
         <Centered className="gap-4">
           <RefreshCw className="size-12 animate-spin text-gold" style={{ animationDuration: "2s" }} />
-          <p className="font-display text-3xl font-extrabold">Het rad draait…</p>
-          <p className="text-white/65">Kijk naar het grote scherm.</p>
+          <p className="font-display text-3xl font-extrabold">{t("Het rad draait…")}</p>
+          <p className="text-white/65">{t("Kijk naar het grote scherm.")}</p>
         </Centered>
       );
     case "FINAL_INTRO":
@@ -431,26 +457,28 @@ function PhaseScreen({ v }: { v: PlayerView }) {
       return v.me.winner ? <Winner v={v} /> : (
         <Centered className="gap-4">
           <Monitor className="size-12 text-gold" />
-          <p className="font-display text-3xl font-extrabold">De einduitslag</p>
-          <p className="text-white/65">Alle ogen op het grote scherm…</p>
+          <p className="font-display text-3xl font-extrabold">{t("De einduitslag")}</p>
+          <p className="text-white/65">{t("Alle ogen op het grote scherm…")}</p>
         </Centered>
       );
     case "FINISHED":
     case "WRAPPED":
       return v.me.winner ? <Winner v={v} /> : (
         <Centered className="gap-3">
-          <p className="text-white/60">Jullie eindigden op</p>
+          <p className="text-white/60">{t("Jullie eindigden op")}</p>
           <p className="font-display text-7xl font-extrabold">{v.me.rank ?? "–"}</p>
-          <p className="text-lg">met {v.me.total ?? 0} punten</p>
-          <p className="mt-4 text-white/60">Bedankt voor het meespelen!</p>
+          <p className="text-lg">{t("met {n} punten", { n: v.me.total ?? 0 })}</p>
+          <p className="mt-4 text-white/60">{t("Bedankt voor het meespelen!")}</p>
         </Centered>
       );
     default:
-      return <Centered>Kijk naar het grote scherm.</Centered>;
+      return <Centered>{t("Kijk naar het grote scherm.")}</Centered>;
   }
 }
 
 function Winner({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
   useEffect(() => {
     void fireConfetti("phone");
     const t = setInterval(() => void fireConfetti("phone"), 6000);
@@ -462,14 +490,16 @@ function Winner({ v }: { v: PlayerView }) {
         <div className="absolute inset-0 -z-10 animate-pulse rounded-full bg-gold/30 blur-3xl" />
         <Crown className="size-28 fill-gold/30 text-gold drop-shadow-[0_0_30px_#F5C542]" />
       </motion.div>
-      <p className="font-display gold-text text-balance text-[2.6rem] font-extrabold leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,.6)]">Jullie hebben gewonnen!</p>
-      <p className="text-xl">{v.me.name} · {v.me.total} punten</p>
+      <p className="font-display gold-text text-balance text-[2.6rem] font-extrabold leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,.6)]">{useEdition() === "bologna" ? "You won! Bellissimo!" : t("Jullie hebben gewonnen!")}</p>
+      <p className="text-xl">{v.me.name} · {v.me.total} {t("punten")}</p>
     </Centered>
   );
 }
 
 /* joker, teamfoto en herstelcode */
 function TeamExtras({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -481,9 +511,9 @@ function TeamExtras({ v }: { v: PlayerView }) {
     try {
       const dataUrl = await resizeImage(f, 480);
       const res = await emitAck("player:photo", { dataUrl }, 20000);
-      if (!res.ok) setErr(res.error ?? "Uploaden mislukt.");
+      if (!res.ok) setErr(te(res.error ?? "Uploaden mislukt."));
     } catch {
-      setErr("Deze foto kon niet worden gelezen.");
+      setErr(t("Deze foto kon niet worden gelezen."));
     }
     setBusy(false);
   };
@@ -492,10 +522,10 @@ function TeamExtras({ v }: { v: PlayerView }) {
       {v.settings.mechanics.joker && (
         <div className="rounded-3xl bg-white/[0.06] p-4 text-left ring-1 ring-white/10">
           <p className="flex items-center gap-2 font-semibold">
-            <Zap className="size-4 text-gold" /> Joker: dubbele punten in één ronde
+            <Zap className="size-4 text-gold" /> {t("Joker: dubbele punten in één ronde")}
           </p>
           {v.me.jokerRoundId ? (
-            <p className="mt-1 text-sm text-white/65">Ingezet op: {v.rounds.find((r) => r.id === v.me.jokerRoundId)?.title}</p>
+            <p className="mt-1 text-sm text-white/65">{t("Ingezet op:")} {v.rounds.find((r) => r.id === v.me.jokerRoundId)?.title}</p>
           ) : (
             <div className="mt-3 flex flex-wrap gap-2">
               {upcoming.map((r) => (
@@ -503,14 +533,14 @@ function TeamExtras({ v }: { v: PlayerView }) {
                   key={r.id}
                   onClick={async () => {
                     const res = await emitAck("player:joker", { roundId: r.id });
-                    if (!res.ok) setErr(res.error ?? "Mislukt");
+                    if (!res.ok) setErr(te(res.error ?? "Mislukt"));
                   }}
                   className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold ring-1 ring-white/15 active:scale-95"
                 >
                   {r.number}. {r.title}
                 </button>
               ))}
-              {!upcoming.length && <p className="text-sm text-white/55">Geen rondes meer beschikbaar.</p>}
+              {!upcoming.length && <p className="text-sm text-white/55">{t("Geen rondes meer beschikbaar.")}</p>}
             </div>
           )}
         </div>
@@ -519,13 +549,13 @@ function TeamExtras({ v }: { v: PlayerView }) {
         <>
           <input ref={fileRef} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} />
           <button onClick={() => fileRef.current?.click()} disabled={busy} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/[0.08] font-semibold ring-1 ring-white/10">
-            {busy ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />} {v.me.photo ? "Andere teamfoto" : "Teamfoto maken"}
+            {busy ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />} {v.me.photo ? t("Andere teamfoto") : t("Teamfoto maken")}
           </button>
         </>
       )}
       {err && <p className="text-sm text-[#ffb3bf]">{err}</p>}
       <p className="text-xs text-white/45">
-        Herstelcode van je team: <span className="font-display font-bold tracking-wider text-white/75">{v.me.recoveryCode}</span>
+        {t("Herstelcode van je team:")} <span className="font-display font-bold tracking-wider text-white/75">{v.me.recoveryCode}</span>
       </p>
     </div>
   );
@@ -554,6 +584,8 @@ async function resizeImage(file: File, max: number): Promise<string> {
 /* ---------------- vraag ---------------- */
 
 function useAnswer(v: PlayerView) {
+  const t = useT();
+  const te = useTE();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [optimistic, setOptimistic] = useState<{ qid: string; payload: any } | null>(null);
@@ -571,16 +603,18 @@ function useAnswer(v: PlayerView) {
       setBusy(false);
       if (!res.ok) {
         setOptimistic(null);
-        setErr(res.error ?? "Insturen mislukt. Probeer het opnieuw.");
+        setErr(te(res.error ?? "Insturen mislukt. Probeer het opnieuw."));
       } else if (navigator.vibrate) navigator.vibrate(30);
     },
-    [q.id, q.attempt],
+    [q.id, q.attempt, te],
   );
   const current = v.myAnswer?.questionId === q.id ? v.myAnswer.payload : optimistic?.qid === q.id ? optimistic.payload : null;
   return { busy, err, submit, current };
 }
 
 function QuestionScreen({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
   const q = v.question!;
   const active = v.phase === "QUESTION_ACTIVE";
   const now = useServerTime(active || v.phase === "COUNTDOWN", 8);
@@ -593,10 +627,10 @@ function QuestionScreen({ v }: { v: PlayerView }) {
     <div className="mb-3">
       <div className="mb-2 flex items-center justify-between text-xs font-semibold text-white/60">
         <span>
-          Vraag {q.number}/{q.total}
-          {q.special === "bomb" && <span className="ml-2 rounded-full bg-pink/25 px-2 py-0.5 text-pink">Bomvraag ×2</span>}
-          {q.special === "bonus" && <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-gold">Bonusvraag</span>}
-          {q.special === "wager" && <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-gold">Alles of niets</span>}
+          {t("Vraag")} {q.number}/{q.total}
+          {q.special === "bomb" && <span className="ml-2 rounded-full bg-pink/25 px-2 py-0.5 text-pink">{t("Bomvraag ×2")}</span>}
+          {q.special === "bonus" && <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-gold">{t("Bonusvraag")}</span>}
+          {q.special === "wager" && <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-gold">{t("Alles of niets")}</span>}
           {v.me.jokerRoundId === v.round?.id && <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-gold">Joker ×2</span>}
         </span>
         {remaining !== null && active && <span className="font-display tabular text-base text-white">{Math.ceil(remaining / 1000)}s</span>}
@@ -609,8 +643,8 @@ function QuestionScreen({ v }: { v: PlayerView }) {
     return (
       <Centered className="gap-3">
         <Hand className="size-12 text-white/50" />
-        <p className="text-xl font-semibold">Deze vraag is voor andere teams</p>
-        <p className="text-white/60">Kijk mee op het grote scherm.</p>
+        <p className="text-xl font-semibold">{t("Deze vraag is voor andere teams")}</p>
+        <p className="text-white/60">{t("Kijk mee op het grote scherm.")}</p>
       </Centered>
     );
 
@@ -618,7 +652,7 @@ function QuestionScreen({ v }: { v: PlayerView }) {
     const n = v.countdownEndsAt ? Math.max(1, Math.ceil((v.countdownEndsAt - now) / 1000)) : 3;
     return (
       <Centered>
-        <p className="mb-4 text-white/65">Maak je klaar…</p>
+        <p className="mb-4 text-white/65">{t("Maak je klaar…")}</p>
         <motion.p key={n} initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="font-display text-[9rem] font-extrabold leading-none">
           {Math.min(3, n)}
         </motion.p>
@@ -638,7 +672,7 @@ function QuestionScreen({ v }: { v: PlayerView }) {
             <QuestionMediaPhone v={v} now={now} />
             <Centered className="gap-2">
               <Clock className="size-8 text-white/45" />
-              <p className="text-white/65">Luister naar de quizmaster. De tijd start zo.</p>
+              <p className="text-white/65">{t("Luister naar de quizmaster. De tijd start zo.")}</p>
             </Centered>
           </>
         )}
@@ -661,31 +695,31 @@ function QuestionScreen({ v }: { v: PlayerView }) {
         <div className="mb-3 flex flex-col gap-1.5">
           {q.hints.map((h, i) => (
             <motion.p key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="rounded-xl bg-white/[0.07] px-3 py-2 text-sm">
-              <span className="mr-2 font-bold text-gold">Hint {i + 1}</span>
+              <span className="mr-2 font-bold text-gold">{t("Hint {n}", { n: i + 1 })}</span>
               {h}
             </motion.p>
           ))}
         </div>
       )}
-      {q.special === "wager" && <p className="mb-2 text-center text-sm text-gold">Je inzet: {v.me.wager ?? 0} punten</p>}
+      {q.special === "wager" && <p className="mb-2 text-center text-sm text-gold">{t("Je inzet: {n} punten", { n: v.me.wager ?? 0 })}</p>}
       {closed ? (
         <Centered className="gap-3">
           <Clock className="size-12 text-pink" />
-          <p className="font-display text-3xl font-extrabold">Tijd is om!</p>
+          <p className="font-display text-3xl font-extrabold">{t("Tijd is om!")}</p>
           {current ? (
             <p className="text-white/75">
-              Jouw antwoord: <span className="font-semibold text-white">{v.myAnswer?.display ?? "verzonden"}</span>
+              {t("Jouw antwoord:")} <span className="font-semibold text-white">{v.myAnswer?.display ?? t("verzonden")}</span>
             </p>
           ) : (
-            <p className="text-white/60">Je hebt geen antwoord ingestuurd.</p>
+            <p className="text-white/60">{t("Je hebt geen antwoord ingestuurd.")}</p>
           )}
-          {v.settings.revealMode !== "question" && !v.round?.tiebreak && <p className="text-sm text-white/50">Het juiste antwoord volgt {v.settings.revealMode === "round" ? "aan het einde van de ronde" : "aan het einde van de quiz"}.</p>}
+          {v.settings.revealMode !== "question" && !v.round?.tiebreak && <p className="text-sm text-white/50">{v.settings.revealMode === "round" ? t("Het juiste antwoord volgt aan het einde van de ronde.") : t("Het juiste antwoord volgt aan het einde van de quiz.")}</p>}
         </Centered>
       ) : (
         <div className="relative flex min-h-0 flex-1 flex-col">
           {v.phase === "QUESTION_PAUSED" && (
             <div className="absolute inset-0 z-10 grid place-items-center rounded-3xl bg-ink/70 backdrop-blur-sm">
-              <p className="font-display text-2xl font-bold">De tijd staat even stil</p>
+              <p className="font-display text-2xl font-bold">{t("De tijd staat even stil")}</p>
             </div>
           )}
           {submitted && !canEdit ? (
@@ -693,12 +727,12 @@ function QuestionScreen({ v }: { v: PlayerView }) {
           ) : (
             <>
               <AnswerInput key={q.id + q.attempt} q={q} initial={current} disabled={!v.me.canAnswer} busy={busy} hidden={v.me.fiftyHidden} onSubmit={(p) => submit(p, q.special === "wager" ? wager : undefined)} />
-              {submitted && <p className="mt-3 text-center text-sm font-semibold text-good">Antwoord ontvangen! Je kunt het nog wijzigen zolang de tijd loopt.</p>}
+              {submitted && <motion.p key={JSON.stringify(current)} initial={{ scale: 1.15, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-3 text-center text-sm font-semibold text-good">{t("Antwoord ontvangen! Je kunt het nog wijzigen zolang de tijd loopt.")}</motion.p>}
             </>
           )}
           {q.type === "mc" && !q.multi && v.me.fiftyLeft > 0 && !submitted && q.options.length >= 3 && v.me.fiftyHidden.length === 0 && (
             <button onClick={async () => void (await emitAck("player:fifty", { questionId: q.id }))} className="mt-3 h-11 rounded-xl bg-white/10 text-sm font-semibold ring-1 ring-white/15">
-              50/50 gebruiken ({v.me.fiftyLeft} over)
+              {t("50/50 gebruiken ({n} over)", { n: v.me.fiftyLeft })}
             </button>
           )}
         </div>
@@ -709,14 +743,16 @@ function QuestionScreen({ v }: { v: PlayerView }) {
 }
 
 function SubmittedCard({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
   return (
     <Centered className="gap-4">
       <motion.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 15 }} className="grid size-24 place-items-center rounded-full bg-good/20 ring-4 ring-good/40">
         <Check className="size-12 text-good" strokeWidth={3} />
       </motion.div>
-      <p className="font-display text-3xl font-extrabold">Antwoord ontvangen!</p>
+      <p className="font-display text-3xl font-extrabold">{useEdition() === "bologna" ? "Ricevuto! 🤌" : t("Antwoord ontvangen!")}</p>
       <p className="max-w-xs text-white/70">
-        Jouw antwoord: <span className="font-semibold text-white">{v.myAnswer?.display}</span>
+        {t("Jouw antwoord:")} <span className="font-semibold text-white">{v.myAnswer?.display}</span>
       </p>
     </Centered>
   );
@@ -728,6 +764,8 @@ function QuestionText({ q, small }: { q: PublicQuestion; small?: boolean }) {
 }
 
 function QuestionMediaPhone({ v, now }: { v: PlayerView; now: number }) {
+  const t = useT();
+  const te = useTE();
   const q = v.question!;
   const progress = q.imageEffect === "none" ? 1 : v.phase === "QUESTION_PREVIEW" ? 0 : ["QUESTION_CLOSED", "REVIEW", "ANSWER_REVEAL", "ANSWER_DISTRIBUTION"].includes(v.phase) ? 1 : elapsedActive(v.timer, now) / 1000 / q.imageEffectSeconds;
   return (
@@ -742,7 +780,7 @@ function QuestionMediaPhone({ v, now }: { v: PlayerView; now: number }) {
       )}
       {(q.video || q.audio) && (
         <p className="mb-3 flex items-center gap-2 rounded-xl bg-white/[0.07] px-3 py-2 text-sm text-white/75">
-          <Monitor className="size-4" /> {q.video ? "Kijk naar het fragment op het grote scherm." : "Luister naar het fragment via het grote scherm."}
+          <Monitor className="size-4" /> {q.video ? t("Kijk naar het fragment op het grote scherm.") : t("Luister naar het fragment via het grote scherm.")}
         </p>
       )}
     </>
@@ -750,16 +788,18 @@ function QuestionMediaPhone({ v, now }: { v: PlayerView; now: number }) {
 }
 
 function WagerBox({ v, wager, setWager }: { v: PlayerView; wager: number; setWager: (n: number) => void }) {
+  const t = useT();
+  const te = useTE();
   const max = Math.max(0, v.me.total ?? 0);
   const [saved, setSaved] = useState<number | null>(v.me.wager);
   return (
     <Centered className="gap-5">
       <Sparkles className="size-10 text-gold" />
-      <p className="font-display text-3xl font-extrabold">Alles of niets</p>
-      <p className="max-w-xs text-white/70">Hoeveel punten zet je in? Goed = punten erbij, fout = punten eraf. De vraag verschijnt zo.</p>
+      <p className="font-display text-3xl font-extrabold">{t("Alles of niets")}</p>
+      <p className="max-w-xs text-white/70">{t("Hoeveel punten zet je in? Goed = punten erbij, fout = punten eraf. De vraag verschijnt zo.")}</p>
       <p className="font-display tabular text-6xl font-extrabold text-gold">{wager}</p>
-      <input type="range" min={0} max={max} value={wager} onChange={(e) => setWager(Number(e.target.value))} className="w-full accent-[#F5C542]" aria-label="Inzet" />
-      <p className="text-sm text-white/50">Maximaal {max} punten</p>
+      <input type="range" min={0} max={max} value={wager} onChange={(e) => setWager(Number(e.target.value))} className="w-full accent-[#F5C542]" aria-label={t("Inzet")} />
+      <p className="text-sm text-white/50">{t("Maximaal {n} punten", { n: max })}</p>
       <button
         onClick={async () => {
           const r = await emitAck("player:wager", { questionId: v.question!.id, amount: wager });
@@ -767,13 +807,15 @@ function WagerBox({ v, wager, setWager }: { v: PlayerView; wager: number; setWag
         }}
         className="h-14 w-full rounded-2xl bg-gold text-lg font-bold text-ink"
       >
-        {saved === wager ? "Inzet vastgelegd" : "Inzet vastleggen"}
+        {saved === wager ? t("Inzet vastgelegd") : t("Inzet vastleggen")}
       </button>
     </Centered>
   );
 }
 
 function BuzzerScreen({ v, header, closed }: { v: PlayerView; header: React.ReactNode; closed: boolean }) {
+  const t = useT();
+  const te = useTE();
   const [pos, setPos] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const mine = v.buzzer.order.findIndex((b) => b.teamId === v.me.teamId);
@@ -783,7 +825,7 @@ function BuzzerScreen({ v, header, closed }: { v: PlayerView; header: React.Reac
     if (navigator.vibrate) navigator.vibrate(60);
     const r = await emitAck("player:buzz", {});
     if (r.ok) setPos(r.position);
-    else setErr(r.error ?? "Mislukt");
+    else setErr(te(r.error ?? "Mislukt"));
   };
   const result = v.buzzer.order[mine]?.result;
   return (
@@ -793,8 +835,8 @@ function BuzzerScreen({ v, header, closed }: { v: PlayerView; header: React.Reac
       <Centered className="gap-5">
         {position ? (
           <>
-            <p className="font-display text-6xl font-extrabold">{position === 1 ? "Eerste!" : `#${position}`}</p>
-            <p className="text-lg text-white/75">{result === "correct" ? "Goed! Punt voor jullie." : result === "incorrect" ? "Helaas, niet goed." : position === 1 ? "Geef je antwoord aan de quizmaster!" : "Je staat in de rij."}</p>
+            <p className="font-display text-6xl font-extrabold">{position === 1 ? t("Eerste!") : `#${position}`}</p>
+            <p className="text-lg text-white/75">{result === "correct" ? t("Goed! Punt voor jullie.") : result === "incorrect" ? t("Helaas, niet goed.") : position === 1 ? t("Geef je antwoord aan de quizmaster!") : t("Je staat in de rij.")}</p>
           </>
         ) : (
           <motion.button
@@ -804,7 +846,7 @@ function BuzzerScreen({ v, header, closed }: { v: PlayerView; header: React.Reac
             className="font-display grid size-64 place-items-center rounded-full text-4xl font-extrabold text-white disabled:opacity-35"
             style={{ background: "radial-gradient(circle at 35% 30%, #ff8ab0, #FF3D5A 45%, #a40d45)", boxShadow: "0 24px 60px -16px #FF3D5A, inset 0 -10px 30px rgba(0,0,0,.3), inset 0 6px 16px rgba(255,255,255,.35)" }}
           >
-            {closed ? "Gesloten" : "BUZZ"}
+            {closed ? t("Gesloten") : "BUZZ"}
           </motion.button>
         )}
         {err && <p className="text-sm text-[#ffb3bf]">{err}</p>}
@@ -816,6 +858,9 @@ function BuzzerScreen({ v, header, closed }: { v: PlayerView; header: React.Reac
 /* ---------------- uitslag ---------------- */
 
 function ResultScreen({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
+  const edition = useEdition();
   const r = v.myResult;
   useEffect(() => {
     if (r?.status === "correct") void fireConfetti("small");
@@ -824,7 +869,7 @@ function ResultScreen({ v }: { v: PlayerView }) {
   if (!v.me.eligible && !r?.ownText)
     return (
       <Centered className="gap-2">
-        <p className="text-white/60">Het juiste antwoord</p>
+        <p className="text-white/60">{t("Het juiste antwoord")}</p>
         <p className="font-display text-3xl font-extrabold">{v.reveal?.answerText}</p>
       </Centered>
     );
@@ -844,27 +889,27 @@ function ResultScreen({ v }: { v: PlayerView }) {
         {good ? <Check className="size-14 text-good" strokeWidth={3} /> : partial ? <Sparkles className="size-12 text-gold" /> : review ? <Loader2 className="size-12 animate-spin text-white/70" /> : invalid ? <X className="size-12 text-white/50" /> : <X className="size-14 text-bad" strokeWidth={3} />}
       </motion.div>
       <p className={cn("font-display text-4xl font-extrabold", good ? "text-good" : partial ? "text-gold" : review || invalid ? "text-white" : "text-[#ff8a96]")}>
-        {invalid ? "Vraag vervallen" : good ? "Goed!" : partial ? "Deels goed" : review ? "Je antwoord wordt beoordeeld" : r?.ownText ? "Helaas, fout" : "Geen antwoord"}
+        {invalid ? t("Vraag vervallen") : good ? t("Goed!") : partial ? t("Deels goed") : review ? t("Je antwoord wordt beoordeeld") : r?.ownText ? t("Helaas, fout") : t("Geen antwoord")}
       </p>
       {r?.ownText && (
         <div className="w-full rounded-2xl bg-white/[0.06] p-4 text-left ring-1 ring-white/10">
-          <p className="text-xs text-white/55">Jouw antwoord</p>
+          <p className="text-xs text-white/55">{t("Jouw antwoord")}</p>
           <p className="font-semibold">{r.ownText}</p>
         </div>
       )}
       <div className="w-full rounded-2xl bg-good/10 p-4 text-left ring-1 ring-good/25">
-        <p className="text-xs text-good/80">Juiste antwoord</p>
+        <p className="text-xs text-good/80">{t("Juiste antwoord")}</p>
         <p className="font-semibold">{v.reveal?.answerText}</p>
         {v.reveal?.explanation && <p className="mt-2 text-sm text-white/65">{v.reveal.explanation}</p>}
       </div>
       {!review && !invalid && (
         <p className="font-display text-2xl font-bold">
           {(r?.points ?? 0) > 0 ? "+" : ""}
-          {new Intl.NumberFormat("nl-NL").format(r?.points ?? 0)} {Math.abs(r?.points ?? 0) === 1 ? "punt" : "punten"}
+          {new Intl.NumberFormat("nl-NL").format(r?.points ?? 0)} {Math.abs(r?.points ?? 0) === 1 ? t("punt") : t("punten")}
         </p>
       )}
-      {v.me.streak >= 5 && good && <p className="rounded-full bg-gold/20 px-4 py-1.5 text-sm font-bold text-gold">{v.me.streak} goed op rij!</p>}
-      {!review && !invalid && (r?.ownText || good) && <p className={cn("-rotate-2 px-3 py-1 text-lg font-extrabold uppercase", good ? "bg-good text-anthracite" : "bg-red text-offwhite")}>{quip(good ? "correct" : "wrong", (v.question?.id ?? "") + v.me.teamId)}</p>}
+      {v.me.streak >= 5 && good && <p className="rounded-full bg-gold/20 px-4 py-1.5 text-sm font-bold text-gold">{t("{n} goed op rij!", { n: v.me.streak })}</p>}
+      {!review && !invalid && (r?.ownText || good) && <p className={cn("-rotate-2 px-3 py-1 text-lg font-extrabold uppercase", good ? "bg-good text-anthracite" : "bg-red text-offwhite")}>{quip(good ? "correct" : "wrong", (v.question?.id ?? "") + v.me.teamId, edition)}</p>}
     </Centered>
   );
 }
@@ -872,6 +917,10 @@ function ResultScreen({ v }: { v: PlayerView }) {
 /* ---------------- De Adjes-afrekening ---------------- */
 
 function AdjesPhone({ v }: { v: PlayerView }) {
+  const t = useT();
+  const te = useTE();
+  const lang = useLang();
+  const bo = useEdition() === "bologna";
   const a = v.adjes;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -890,30 +939,31 @@ function AdjesPhone({ v }: { v: PlayerView }) {
     setBusy(true);
     setErr(null);
     const r = await emitAck("player:adjesPick", { to });
-    if (!r.ok) setErr(r.error ?? "Dat lukte niet.");
+    if (!r.ok) setErr(te(r.error ?? "Dat lukte niet."));
     setBusy(false);
   };
-  const task = (t: number | null) => (t === null ? ADJE_FREE_CHOICE : ADJE_ALTERNATIVES[t] ?? ADJE_FREE_CHOICE);
+  const tasks = adjeTasks(lang);
+  const task = (n: number | null) => (n === null ? adjeFree(lang) : tasks[n] ?? adjeFree(lang));
   return (
     <div className="flex flex-1 flex-col gap-4 py-4">
       <div className="text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-gold">Na ronde {a.roundNumber}</p>
-        <p className="font-display mt-1 -skew-x-6 bg-red px-3 py-1 text-3xl font-extrabold uppercase">De Adjes-afrekening</p>
+        <p className="text-xs font-bold uppercase tracking-[0.3em] text-gold">{t("Na ronde {n}", { n: a.roundNumber })}</p>
+        <p className="font-display mt-1 -skew-x-6 bg-red px-3 py-1 text-3xl font-extrabold uppercase">{bo ? "🍹 The Aperitivo Ceremony" : "De Adjes-afrekening"}</p>
       </div>
-      {a.step === 0 && <p className="text-center text-white/75">Kijk naar het grote scherm… wie krijgt er een Adje?</p>}
+      {a.step === 0 && <p className="text-center text-white/75">{bo ? "Watch the big screen… who is getting an Aperitivo?" : "Kijk naar het grote scherm… wie krijgt er een Adje?"}</p>}
       {a.step === 1 && isWinner && (
         <div className="rounded-2xl bg-gold/10 p-4 text-center ring-1 ring-gold/40">
           <Crown className="mx-auto size-8 text-gold" />
-          <p className="font-display text-xl font-extrabold text-gold">Rondewinnaar!</p>
-          <p className="text-sm text-white/70">Zo meteen mogen jullie hier een Adje uitdelen.</p>
+          <p className="font-display text-xl font-extrabold text-gold">{bo ? "The Italian Royalty!" : "Rondewinnaar!"}</p>
+          <p className="text-sm text-white/70">{bo ? "In a moment you get to hand out an Aperitivo here." : "Zo meteen mogen jullie hier een Adje uitdelen."}</p>
         </div>
       )}
       {a.step >= 2 && isWinner && !myPick && (
         <div className="rounded-2xl bg-gold/10 p-4 ring-1 ring-gold/40">
           <p className="flex items-center gap-2 font-display text-xl font-extrabold text-gold">
-            <Crown className="size-5" /> Jullie mogen een Adje uitdelen!
+            <Crown className="size-5" /> {bo ? "Time for revenge: hand out an Aperitivo!" : "Jullie mogen een Adje uitdelen!"}
           </p>
-          <p className="mt-1 text-sm text-white/70">Kies het team dat de feestopdracht krijgt.</p>
+          <p className="mt-1 text-sm text-white/70">{t("Kies het team dat de feestopdracht krijgt.")}</p>
           <div className="mt-3 grid gap-2">
             {v.teams
               .filter((t) => t.id !== me)
@@ -930,31 +980,31 @@ function AdjesPhone({ v }: { v: PlayerView }) {
       )}
       {myPick && (
         <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="rounded-2xl bg-gold/10 p-4 text-center ring-1 ring-gold/40">
-          <p className="text-white/70">Jullie hebben gekozen voor</p>
+          <p className="text-white/70">{t("Jullie hebben gekozen voor")}</p>
           <p className="font-display text-3xl font-extrabold text-gold">{name(myPick.to)}</p>
         </motion.div>
       )}
       {a.step >= 1 && isLoser && (
         <motion.div initial={{ scale: 1.4, rotate: -6, opacity: 0 }} animate={{ scale: 1, rotate: -2, opacity: 1 }} className="rounded-2xl bg-red/20 p-4 text-center ring-2 ring-red">
-          <p className="font-display text-2xl font-extrabold uppercase">Rondeverliezer!</p>
-          <p className="text-sm text-white/75">{quip("challengeFail", a.roundId + me)}</p>
+          <p className="font-display text-2xl font-extrabold uppercase">{bo ? "The Erasmus Disasters!" : "Rondeverliezer!"}</p>
+          <p className="text-sm text-white/75">{quip("challengeFail", a.roundId + me, bo ? "bologna" : "psmr")}</p>
         </motion.div>
       )}
       {shownReceived.length > 0 && (
         <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
-          <p className="font-display text-xl font-extrabold">Jullie krijgen {shownReceived.length === 1 ? "een Adje" : `${shownReceived.length} Adjes`}!</p>
+          <p className="font-display text-xl font-extrabold">{bo ? `You get ${shownReceived.length === 1 ? "an Aperitivo" : `${shownReceived.length} Aperitivi`}! 🍹` : `Jullie krijgen ${shownReceived.length === 1 ? "een Adje" : `${shownReceived.length} Adjes`}!`}</p>
           <ul className="mt-2 space-y-2 text-sm">
             {shownReceived.map((x) => (
               <li key={x.id} className="rounded-xl bg-black/30 p-3">
-                <p className="text-white/60">{x.from ? `Uitgedeeld door ${name(x.from)}` : "Omdat jullie laagst scoorden deze ronde"}</p>
+                <p className="text-white/60">{x.from ? t("Uitgedeeld door {name}", { name: name(x.from) }) : t("Omdat jullie laagst scoorden deze ronde")}</p>
                 <p className="font-semibold">{task(x.task)}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-white/55">Helemaal vrijwillig: neem een slok, iets alcoholvrijs of doe een alternatieve opdracht. Niemand hoeft een glas leeg te drinken.</p>
+          <p className="mt-3 text-xs text-white/55">{t("Helemaal vrijwillig: neem een slok, iets alcoholvrijs of doe een alternatieve opdracht. Niemand hoeft een glas leeg te drinken.")}</p>
         </div>
       )}
-      {a.step >= 1 && !isWinner && !isLoser && !shownReceived.length && <p className="text-center text-white/70">Jullie ontspringen de dans… voorlopig.</p>}
+      {a.step >= 1 && !isWinner && !isLoser && !shownReceived.length && <p className="text-center text-white/70">{t("Jullie ontspringen de dans… voorlopig.")}</p>}
     </div>
   );
 }
@@ -962,6 +1012,8 @@ function AdjesPhone({ v }: { v: PlayerView }) {
 /* ---------------- antwoordkaart ---------------- */
 
 function AnswerCard({ v, open, onClose }: { v: PlayerView; open: boolean; onClose: () => void }) {
+  const t = useT();
+  const te = useTE();
   const [edit, setEdit] = useState<string | null>(null);
   return (
     <AnimatePresence>
@@ -969,8 +1021,8 @@ function AnswerCard({ v, open, onClose }: { v: PlayerView; open: boolean; onClos
         <motion.div className="fixed inset-0 z-40 flex flex-col bg-ink/95 backdrop-blur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="mx-auto flex w-full max-w-lg flex-1 flex-col overflow-hidden px-4 pb-4 pt-[max(env(safe-area-inset-top),16px)]">
             <header className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-2xl font-extrabold">Antwoordkaart</h2>
-              <button onClick={onClose} className="rounded-full bg-white/10 p-2" aria-label="Sluiten">
+              <h2 className="font-display text-2xl font-extrabold">{t("Antwoordkaart")}</h2>
+              <button onClick={onClose} className="rounded-full bg-white/10 p-2" aria-label={t("Sluiten")}>
                 <X className="size-5" />
               </button>
             </header>
@@ -985,16 +1037,16 @@ function AnswerCard({ v, open, onClose }: { v: PlayerView; open: boolean; onClos
                           <span className="font-display w-6 text-lg font-bold text-white/50">{it.number}</span>
                           <div className="min-w-0 flex-1">
                             <p className="text-sm text-white/65">{it.text}</p>
-                            <p className="mt-0.5 font-semibold">{it.answer || <span className="text-white/40">Geen antwoord</span>}</p>
+                            <p className="mt-0.5 font-semibold">{it.answer || <span className="text-white/40">{t("Geen antwoord")}</span>}</p>
                             {it.result && (
                               <p className={cn("mt-1 text-sm font-semibold", it.result.status === "correct" ? "text-good" : it.result.status === "partial" ? "text-gold" : "text-[#ff8a96]")}>
-                                {it.result.status === "correct" ? "Goed" : it.result.status === "partial" ? "Deels goed" : it.result.status === "review" ? "Wordt beoordeeld" : "Fout"} · {it.result.correctText}
+                                {it.result.status === "correct" ? t("Goed") : it.result.status === "partial" ? t("Deels goed") : it.result.status === "review" ? t("Wordt beoordeeld") : t("Fout")} · {it.result.correctText}
                               </p>
                             )}
                           </div>
                           {it.canEdit && (
                             <button onClick={() => setEdit(edit === it.questionId ? null : it.questionId)} className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-sm font-semibold">
-                              Wijzig <ChevronRight className="size-4" />
+                              {t("Wijzig")} <ChevronRight className="size-4" />
                             </button>
                           )}
                         </div>
@@ -1014,10 +1066,12 @@ function AnswerCard({ v, open, onClose }: { v: PlayerView; open: boolean; onClos
 
 /** Wijzigen van een eerder antwoord (ronde/eind-modus). Vraaggegevens worden opnieuw opgehaald via de kaart. */
 function CardEditor({ v, questionId, onDone }: { v: PlayerView; questionId: string; onDone: () => void }) {
+  const t = useT();
+  const te = useTE();
   const [q, setQ] = useState<PublicQuestion | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    void emitAck("player:cardQuestion", { questionId }).then((r) => (r.ok ? setQ(r.question) : setErr(r.error ?? "Niet beschikbaar")));
+    void emitAck("player:cardQuestion", { questionId }).then((r) => (r.ok ? setQ(r.question) : setErr(te(r.error ?? "Niet beschikbaar"))));
   }, [questionId]);
   if (err) return <p className="mt-2 text-sm text-[#ffb3bf]">{err}</p>;
   if (!q) return <Loader2 className="mt-2 size-5 animate-spin" />;
@@ -1029,7 +1083,7 @@ function CardEditor({ v, questionId, onDone }: { v: PlayerView; questionId: stri
         onSubmit={async (payload) => {
           const r = await emitAck("player:answer", { questionId, attempt: q.attempt, payload });
           if (r.ok) onDone();
-          else setErr(r.error ?? "Mislukt");
+          else setErr(te(r.error ?? "Mislukt"));
         }}
       />
     </div>
@@ -1039,6 +1093,8 @@ function CardEditor({ v, questionId, onDone }: { v: PlayerView; questionId: stri
 /* ---------------- reacties ---------------- */
 
 function Reactions() {
+  const t = useT();
+  const te = useTE();
   const [cool, setCool] = useState<string | null>(null);
   return (
     <div className="mt-3 flex items-center justify-center gap-2">
@@ -1049,12 +1105,12 @@ function Reactions() {
           onClick={async () => {
             const r = await emitAck("player:react", { emoji: e });
             if (!r.ok) {
-              setCool(r.error ?? null);
+              setCool(r.error ? te(r.error) : null);
               setTimeout(() => setCool(null), 2500);
             }
           }}
           className="grid size-11 place-items-center rounded-full bg-white/[0.07] text-xl ring-1 ring-white/10"
-          aria-label={`Reageer met ${e}`}
+          aria-label={t("Reageer met {e}", { e })}
         >
           {e}
         </motion.button>
