@@ -6,6 +6,7 @@ import { runMigrations } from "./src/server/migrate";
 import { attachSocketHandlers } from "./src/server/socket";
 import { setIO, liveEngines } from "./src/server/registry";
 import { cleanupExpiredMedia } from "./src/server/media";
+import { getPool } from "./src/server/db";
 
 const dev = process.env.NODE_ENV !== "production";
 const port = Number(process.env.PORT ?? 3000);
@@ -21,6 +22,21 @@ async function main() {
     if (req.url === "/healthz") {
       res.writeHead(200, { "content-type": "text/plain" });
       res.end("ok");
+      return;
+    }
+    if (req.url === "/healthz/db") {
+      // controle voor de organisator: is de database bereikbaar?
+      const t0 = Date.now();
+      getPool()
+        .query("SELECT 1")
+        .then(() => {
+          res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+          res.end(`database ok (${Date.now() - t0} ms)`);
+        })
+        .catch((e: Error) => {
+          res.writeHead(503, { "content-type": "text/plain; charset=utf-8" });
+          res.end(`database NIET bereikbaar: ${e.message}`);
+        });
       return;
     }
     void handle(req, res);

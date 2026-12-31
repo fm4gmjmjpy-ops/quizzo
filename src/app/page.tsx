@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Mic } from "lucide-react";
 import { Logo, StageBackground } from "@/components/stage";
 import { CodeEntry } from "@/components/CodeEntry";
@@ -11,9 +10,9 @@ export default function Home() {
       <div className="relative mx-auto flex min-h-[100dvh] max-w-6xl flex-col px-5 pb-8 pt-[max(env(safe-area-inset-top),24px)] sm:px-8">
         <header className="flex items-center justify-between py-2">
           <Logo size="sm" />
-          <Link href="/host" className="rounded-full px-4 py-2 text-sm font-semibold text-white/75 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white">
+          <a href="/host" className="rounded-full px-4 py-2 text-sm font-semibold text-white/75 ring-1 ring-white/15 transition-colors hover:bg-white/10 hover:text-white">
             Inloggen quizmaster
-          </Link>
+          </a>
         </header>
 
         <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
@@ -31,7 +30,7 @@ export default function Home() {
               <p className="mb-5 mt-1 text-white/60">Geen app of account nodig.</p>
               <CodeEntry />
             </div>
-            <Link
+            <a
               href="/host"
               className="group flex items-center gap-4 rounded-[28px] bg-gradient-to-br from-volt to-[#C4001F] p-6 shadow-[0_20px_60px_-25px_#E60026] ring-1 ring-white/15 transition-transform active:scale-[0.99] sm:p-7"
             >
@@ -42,7 +41,7 @@ export default function Home() {
                 <span className="font-display block text-2xl font-bold">Quiz organiseren</span>
                 <span className="block text-white/75">Maak vragen, start een spel en presenteer op het grote scherm.</span>
               </span>
-            </Link>
+            </a>
           </section>
         </div>
       </div>

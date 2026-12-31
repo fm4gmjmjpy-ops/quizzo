@@ -17,6 +17,8 @@ export function getPool(): pg.Pool {
       ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
       max: Number(process.env.DATABASE_POOL_MAX ?? 10),
       idleTimeoutMillis: 30_000,
+      // niet eindeloos wachten als de database onbereikbaar of gepauzeerd is
+      connectionTimeoutMillis: 10_000,
     });
     globalThis.__quizzoPool.on("error", (err) => console.error("[db] pool error", err.message));
   }
